@@ -11,10 +11,13 @@ x Fira_Code_*.zip fira-code 'FiraCode-*.ttf'
 x vazirmatn-*.zip vazirmatn Vazirmatn-Thin.ttf Vazirmatn-ExtraLight.ttf Vazirmatn-Light.ttf \
     Vazirmatn-Regular.ttf Vazirmatn-Medium.ttf Vazirmatn-SemiBold.ttf Vazirmatn-Bold.ttf \
     Vazirmatn-ExtraBold.ttf Vazirmatn-Black.ttf
-# Upright only: Sarasa's italics slant only its Latin, which Inter and Fira
-# Code cover; each weight is 85 MB.
-x Sarasa-TTC-*.7z sarasa-gothic Sarasa-ExtraLight.ttc Sarasa-Light.ttc Sarasa-Regular.ttc \
-    Sarasa-SemiBold.ttc Sarasa-Bold.ttc
+# Sarasa Gothic as one file per face, in the five regional forms, Regular and
+# Bold: Firefox mixes up the faces of Sarasa's .ttc collections (48 faces each,
+# numbering their glyphs differently), as it did Inter's. Other weights take
+# the nearer of the two; the terminal's CJK falls back to Gothic too.
+for r in SC TC HC J K; do
+    x SarasaGothic$r-TTF-*.7z sarasa-gothic '*-Regular.ttf' '*-Bold.ttf'
+done
 x openmoji-font.zip openmoji OpenMoji-color-cbdt.ttf
 x NerdFontsSymbolsOnly.zip nerd-symbols 'SymbolsNerdFont*.ttf'
 mkdir -p x/unifont
@@ -30,9 +33,11 @@ done
 # Fira Code's variable font would shadow its fixed weights.
 rm -f "$d/fira-code/FiraCode-VF.ttf"
 chmod 644 "$d"/*/*
+n=$(find "$d/sarasa-gothic" -name '*.ttf' | wc -l)
+[ "$n" = 10 ] || { echo "sarasa-gothic: $n files, not 10" >&2; exit 1; }
 for f in inter/Inter-Medium.ttf inter/Inter-SemiBoldItalic.ttf \
          fira-code/FiraCode-Medium.ttf vazirmatn/Vazirmatn-Medium.ttf \
-         sarasa-gothic/Sarasa-Regular.ttc openmoji/OpenMoji-color-cbdt.ttf \
+         sarasa-gothic/SarasaGothicJ-Regular.ttf openmoji/OpenMoji-color-cbdt.ttf \
          nerd-symbols/SymbolsNerdFont-Regular.ttf unifont/unifont.otf; do
     [ -s "$d/$f" ] || { echo "missing $f" >&2; exit 1; }
 done

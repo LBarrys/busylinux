@@ -194,7 +194,7 @@ The kernel has no ALSA sequencer, so programs that look for MIDI print
 | **Fira Code** | monospace, with ligatures |
 | **Vazirmatn** | Arabic and Persian |
 | **OpenMoji Color** | emoji |
-| **Sarasa Gothic** / **Sarasa Mono** | Chinese, Japanese and Korean (five upright weights) |
+| **Sarasa Gothic** | Chinese, Japanese and Korean (Regular and Bold) |
 | **Symbols Nerd Font** | icons in terminals and bars |
 | **Unifont** | anything none of the others cover |
 
@@ -202,7 +202,7 @@ The setup:
 
 - **Fallback order**: a character Inter lacks comes from Vazirmatn, then
   OpenMoji, Sarasa, the Nerd symbols and Unifont, in that order. Monospace is
-  the same with Fira Code and Sarasa Mono.
+  the same with Fira Code; its CJK comes from Sarasa Gothic too.
 - **Medium by default**: text that asks for normal weight gets Medium, which
   reads better on a 1080p screen. Bold, semibold and light stay as asked.
 - **CJK by language**: the same character is drawn differently in Japanese,
@@ -232,8 +232,8 @@ The setup:
   programs as Inter's.
 - **Sarasa Gothic's `halt`**: half-width CJK punctuation (`「」、。`), with
   kana and kanji at full width. `palt` (proportional kana) is left off: it
-  halves the punctuation too, and both would halve it to nothing. Sarasa Mono
-  keeps its grid.
+  halves the punctuation too, and both would halve it to nothing. Not in the
+  terminal (text that asks for monospace), whose grid needs full width.
 - **Rendering**: antialiasing, slight hinting, RGB subpixel order.
 
 Check it:
@@ -250,10 +250,15 @@ beside it as `.apk-new`). To start over with your own fonts instead,
 `font-noto` covers most scripts but not CJK; `font-noto-cjk` adds that.
 
 The recipe pins each font's version and checksum, and keeps only what the
-setup uses. Sarasa's italic files are left out, which saves 430 MB: they
-slant only Sarasa's Latin letters, and Inter and Fira Code supply those. Fira
-Code's variable font is left out too, so its fixed weights win. The package is
-about 440 MB installed, nearly all of it Sarasa's five weights.
+setup uses. Inter and Sarasa come as one file per face, not as `.ttc`
+collections: Firefox draws text from a collection with the glyphs of another
+of its faces (accented garbage for Inter's semibold, scrambled CJK for
+Sarasa), and single files cannot be mixed up. Sarasa is the Gothic family in
+its five regional forms, Regular and Bold; other weights take the nearer one,
+and the CJK glyphs hardly change between them. Its italics (which slant only
+its Latin, supplied by Inter and Fira Code) and Mono (the terminal grid
+places Gothic's full-width CJK as well) are left out. Fira Code's variable
+font is left out too, so its fixed weights win.
 
 Fonts inside the Arch tree are separate; see
 [Steam and games](Steam-and-Games.md#fonts).

@@ -56,7 +56,7 @@ mount "${loop}p1" "$work/mnt/boot"
 sed -i 's/^timeout: 3$/timeout: 1\ndefault_entry: 2/' "$work/mnt/boot/EFI/BOOT/limine.conf"
 echo 'ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' >> "$work/mnt/etc/inittab"
 mkdir -p "$work/mnt/root/busylinux/pkgs" "$work/mnt/root/busylinux/tools" "$work/mnt/root/keys" "$work/mnt/etc/service/slowstop"
-cp "$top/tools/update.sh" "$top/tools/lib.sh" "$top/tools/doctor" "$work/mnt/root/busylinux/tools/"
+cp "$top/tools/update.sh" "$top/tools/lib.sh" "$top/tools/doctor" "$top/tools/claude-box" "$work/mnt/root/busylinux/tools/"
 cp -R "$top/pkgs/busylinux-init" "$top/pkgs/libudev-zero" "$work/mnt/root/busylinux/pkgs/"
 openssl genrsa -out "$work/mnt/root/keys/local.rsa" 2048 2>/dev/null
 openssl rsa -in "$work/mnt/root/keys/local.rsa" -pubout \

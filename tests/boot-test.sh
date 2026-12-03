@@ -56,7 +56,8 @@ mount "${loop}p1" "$work/mnt/boot"
 sed -i 's/^timeout: 3$/timeout: 1\ndefault_entry: 2/' "$work/mnt/boot/EFI/BOOT/limine.conf"
 echo 'ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100' >> "$work/mnt/etc/inittab"
 mkdir -p "$work/mnt/root/busylinux/pkgs" "$work/mnt/root/busylinux/tools" "$work/mnt/root/keys" "$work/mnt/etc/service/slowstop"
-cp "$top/tools/update.sh" "$top/tools/lib.sh" "$top/tools/doctor" "$top/tools/claude-box" "$work/mnt/root/busylinux/tools/"
+cp "$top/tools/update.sh" "$top/tools/lib.sh" "$top/tools/doctor" "$top/tools/claude-box" \
+    "$top/tools/rollback" "$top/tools/dot" "$work/mnt/root/busylinux/tools/"
 cp -R "$top/pkgs/busylinux-init" "$top/pkgs/libudev-zero" "$work/mnt/root/busylinux/pkgs/"
 openssl genrsa -out "$work/mnt/root/keys/local.rsa" 2048 2>/dev/null
 openssl rsa -in "$work/mnt/root/keys/local.rsa" -pubout \
@@ -79,6 +80,8 @@ done
 cp "${ovmf%CODE*}VARS${ovmf#*CODE}" "$work/vars.fd"
 accel=tcg
 [ -w /dev/kvm ] && accel=kvm
+truncate -s 64M "$work/usb.img"
+mkfs.vfat -n BLTEST "$work/usb.img" > /dev/null
 mkfifo "$work/serial.in" "$work/serial.out" "$work/mon.in" "$work/mon.out"
 : > "$log"
 qemu-system-x86_64 -nodefaults -display none -no-reboot \
@@ -88,6 +91,7 @@ qemu-system-x86_64 -nodefaults -display none -no-reboot \
     -drive file="$work/disk.img",format=raw,if=virtio \
     -nic user,model=virtio-net-pci \
     -device qemu-xhci,id=xhci -audiodev none,id=snd0 \
+    -drive if=none,id=usbstick,format=raw,file="$work/usb.img" \
     -chardev pipe,id=ser,path="$work/serial" -serial chardev:ser \
     -chardev pipe,id=mon,path="$work/mon" -mon chardev=mon,mode=readline &
 qpid=$!
@@ -164,6 +168,20 @@ limit=90
 # bash as SHELL; with -i, apk add into its own system and not this one.
 limit=300
 check claude-box  'adduser -D boxtest >/dev/null 2>&1; apk add -q bubblewrap bash >/dev/null 2>&1 && install -m755 /root/busylinux/tools/claude-box /usr/local/bin/ && printf "#!/bin/sh\ntouch ok && ! touch /usr/x 2>/dev/null && [ \"\$SHELL\" = /bin/bash ] && [ -z \"\${LEAK:-}\" ] && [ ! -e /root/busylinux ]\n" > /usr/local/bin/boxcheck && chmod 755 /usr/local/bin/boxcheck && cd /home/boxtest && su boxtest -c "LEAK=1 CLAUDE_BOX_CMD=boxcheck claude-box" && [ -e ok ] && [ ! -e /usr/x ] && su boxtest -c "CLAUDE_BOX_CMD=sh claude-box -i -- -c \"apk add -q jq && jq --version\"" >/tmp/box.log 2>&1 && grep -q "^jq-" /tmp/box.log && ! command -v jq >/dev/null; s=$?; cd /; [ "$s" = 0 ] || { tail -n 10 /tmp/box.log; false; }'
+limit=90
+# Lockdown, from the kernel's configuration: root cannot change the running kernel.
+check lockdown    'dmesg | grep -q "Kernel is locked down from Kernel configuration"'
+# apk's hook keeps snapshots; rollback reads them, and apk's cache is on.
+check snapshots   '[ -n "$(ls /var/lib/busylinux/snapshots)" ] && [ -L /etc/apk/cache ] && /root/busylinux/tools/rollback show 1 | grep -q "^Packages" && [ -z "$(grep "[=<>~]" /etc/apk/world)" ]'
+# A USB stick: mounted under /media for plugdev, and unmounted once pulled out.
+check plugdev     'grep -q "^plugdev:" /etc/group'
+echo 'device_add usb-storage,drive=usbstick,id=stick,bus=xhci.0' > "$work/mon.in"
+check automount   'for i in $(seq 30); do mountpoint -q /media/BLTEST && break; sleep 1; done; adduser -D usbtest >/dev/null 2>&1; addgroup usbtest plugdev && grep " /media/BLTEST vfat " /proc/mounts | grep -q "gid=$(grep "^plugdev:" /etc/group | cut -d: -f3)" && su usbtest -c "touch /media/BLTEST/written" && [ -e /media/BLTEST/written ]'
+echo 'device_del stick' > "$work/mon.in"
+check unmount     'for i in $(seq 30); do mountpoint -q /media/BLTEST || break; sleep 1; done; ! mountpoint -q /media/BLTEST && [ ! -e /media/BLTEST ]'
+# DNS over TLS through unbound, and back to DHCP's servers.
+limit=180
+check dot         '/root/busylinux/tools/dot on >/tmp/dot.log 2>&1 && grep -qx "nameserver 127.0.0.1" /etc/resolv.conf && nslookup example.com >/dev/null && /root/busylinux/tools/dot off >>/tmp/dot.log 2>&1 && ! grep -q 127.0.0.1 /etc/resolv.conf && nslookup example.com >/dev/null || { cat /tmp/dot.log; false; }'
 limit=90
 # The test edited /etc/inittab, so updating busylinux-init left inittab.apk-new.
 check apk-new     'grep -q "/etc/inittab.apk-new" /tmp/update.log'

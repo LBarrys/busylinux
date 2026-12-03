@@ -85,6 +85,30 @@ To run with no firewall at all, on purpose, move `/etc/nftables.conf` away.
 GNU GMP or Readline is installed. The one loss is the interactive `nft -i`.
 JSON support stays.
 
+## DNS over TLS
+
+DHCP names the network's DNS servers, usually your ISP's, which see every
+name looked up in plain text and could answer falsely. `tools/dot` puts a
+local **unbound** in between, which sends every lookup over TLS (port 853) to
+Cloudflare or Quad9 and checks their certificates:
+
+```sh
+tools/dot on            # Cloudflare; tools/dot on quad9 for Quad9
+tools/dot status
+tools/dot off           # back to the DHCP servers
+```
+
+`dot on` installs `unbound`, writes `/etc/unbound/busylinux-dot.conf`, starts
+it as the runit service `unbound` on `127.0.0.1` and `::1`, and points
+`/etc/resolv.conf` there. `RESOLV_CONF=no` in `/etc/udhcpc/udhcpc.conf` stops
+udhcpc's script from writing `/etc/resolv.conf` back on each lease. `dot off`
+removes both and renews the lease. It also caches, so repeated lookups are
+faster.
+
+[WARP](Cloudflare-WARP.md) carries DNS through its tunnel by itself and locks
+`/etc/resolv.conf` meanwhile, so `dot` refuses to change anything while WARP
+is up. With both, `warp off` brings back the local unbound.
+
 ## Time
 
 `ntpd` (BusyBox) syncs from `pool.ntp.org` and `time.cloudflare.com` once

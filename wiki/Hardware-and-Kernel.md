@@ -39,9 +39,15 @@ Realtek's.
 - **Network**: nftables, conntrack, WireGuard.
 - **Security**:
   - Landlock, Yama, `dmesg` restricted to root
+  - **lockdown in integrity mode** (`LOCK_DOWN_KERNEL_FORCE_INTEGRITY`): root
+    cannot change the running kernel, so no unsigned modules or kexec, no
+    `/dev/mem`, MSR writes, `iopl` or hibernation image. BPF may still read
+    kernel memory, as sched_ext's schedulers do (that would be the
+    confidentiality mode). `dmesg | grep locked` shows it.
   - all CPU mitigations, with retpolines, SRSO and straight-line speculation (`MITIGATION_SLS`)
   - stack protector strong, `FORTIFY_SOURCE`, hardened usercopy, `VMAP_STACK`
-  - allocator hardening: random freelists (`SLAB_FREELIST_RANDOM`, `SLAB_FREELIST_HARDENED`), random kmalloc caches (`RANDOM_KMALLOC_CACHES`), a shuffled page allocator, memory zeroed on allocation (`INIT_ON_ALLOC_DEFAULT_ON`)
+  - allocator hardening: random freelists (`SLAB_FREELIST_RANDOM`, `SLAB_FREELIST_HARDENED`), random kmalloc caches (`RANDOM_KMALLOC_CACHES`), a shuffled page allocator, memory zeroed on allocation and on freeing (`INIT_ON_ALLOC_DEFAULT_ON`, `INIT_ON_FREE_DEFAULT_ON`). Wiping freed memory costs a little speed; `init_on_free=0` on the kernel command line turns it off
+  - checked linked lists (`LIST_HARDENED`), and registers cleared on return from each function (`ZERO_CALL_USED_REGS`)
   - a randomised kernel stack offset on every system call
   - `BUG_ON_DATA_CORRUPTION`, `SCHED_STACK_END_CHECK`
   - `DEFAULT_MMAP_MIN_ADDR=65536`

@@ -1,0 +1,4 @@
+#!/bin/sh
+# The group that may write to USB drives tools mount under /media.
+addgroup -S plugdev 2>/dev/null
+exit 0

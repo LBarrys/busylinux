@@ -163,6 +163,31 @@ Alpine's build leaves them invisible to PipeWire.
 `rcS` sets the modes mdevd does not: `/dev/ntsync` for everyone (Wine) and
 `/dev/uinput` for group `input` (Steam Input).
 
+### USB drives
+
+The `automount` service mounts each file system on a USB drive under
+`/media/LABEL` (or `/media/sdb1` without a label) within two seconds of
+plugging it in, and unmounts it once the drive is gone. It uses no udisks and
+no polkit.
+
+- FAT, exFAT and NTFS have no owners of their own, so they are mounted for the
+  **`plugdev`** group, which may read and write. busylinux-init makes the group;
+  `install.sh` puts the user in it, and on an older install `doctor` names
+  who is missing:
+
+  ```sh
+  doas addgroup alice plugdev   # then log in again
+  ```
+
+- ext4, Btrfs, XFS and F2FS keep their own owners and modes.
+- Mounted `nosuid,nodev`, so nothing on a drive runs as root; FAT also with
+  `flush`, which writes each file out as it is closed.
+- Wait for copies to finish before pulling a drive out, or unmount it first:
+  `doas umount /media/LABEL`.
+- A file system that does not mount, an NTFS left dirty by Windows for one,
+  is reported to syslog (`grep automount /var/log/messages`) and tried again
+  only when the drive is plugged in again.
+
 For a custom rule, edit `/etc/mdev.conf` (apk keeps your version), e.g. for
 ROCm's `/dev/kfd`:
 

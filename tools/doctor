@@ -57,6 +57,21 @@ if [ -f /etc/resolv.conf.pre-warp ] && ! ip link show wgcf > /dev/null 2>&1; the
     warn "WARP is down but its DNS stays in /etc/resolv.conf: warp off"
 fi
 
+# The automount service mounts USB drives for the plugdev group.
+for u in $(awk -F: '$1 == "wheel" { gsub(",", " ", $4); print $4 }' /etc/group); do
+    [ "$u" = root ] && continue
+    awk -F: -v u="$u" '$1 == "plugdev" && ("," $4 ",") ~ ("," u ",") { f = 1 } END { exit !f }' /etc/group ||
+        warn "$u cannot write to USB drives under /media: addgroup $u plugdev, then log in again"
+done
+
+# Packages tools/rollback held back, and the cache that makes rollback work.
+pins=$(grep '[=<>~]' /etc/apk/world | grep -v '^\.' | sed 's/[=<>~].*//' | tr '\n' ' ')
+[ -z "$pins" ] || warn "held at an older version: $pins(once fixed: tools/rollback unpin)"
+cache=$(du -sm /var/cache/apk 2>/dev/null | cut -f1)
+if [ "${cache:-0}" -gt 2048 ]; then
+    warn "apk's cache is ${cache} MB, older versions for tools/rollback: apk cache clean keeps only the installed"
+fi
+
 # New versions apk put beside files you changed.
 new=$(find /etc -name '*.apk-new' 2>/dev/null)
 for f in $new; do warn "$f: a new version beside your edited ${f%.apk-new}; merge or delete it"; done

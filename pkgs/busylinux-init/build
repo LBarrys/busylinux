@@ -16,12 +16,14 @@ install -Dm644 pipewire.conf "$1/etc/pipewire/pipewire.conf.d/10-busylinux.conf"
 # crond reads crontabs here; none is installed, add yours with crontab -e.
 install -d -m700             "$1/etc/crontabs"
 install -Dm755 acpi-poweroff "$1/etc/acpi/PWRF/00000080"
+# Before each apk change, a snapshot for tools/rollback.
+install -Dm755 snapshot.hook "$1/etc/apk/commit_hooks.d/busylinux-snapshot.hook"
 
-for s in syslogd klogd crond ntpd seatd dbus dhcp acpid scx cpu; do
+for s in syslogd klogd crond ntpd seatd dbus dhcp acpid scx cpu automount; do
     install -Dm755 "sv-$s" "$1/etc/service/$s/run"
 done
 
-for s in ntpd seatd scx cpu; do
+for s in ntpd seatd scx cpu automount; do
     install -Dm755 svlog "$1/etc/service/$s/log/run"
 done
 

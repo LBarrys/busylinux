@@ -53,7 +53,8 @@ Not in the kernel (no `WLAN`). Adding it means `CONFIG_WLAN`, `CFG80211`,
 `/etc/nftables.conf`, loaded by `rcS` at boot:
 
 - **input**: drops everything unasked-for. Allowed: loopback, replies to your
-  own connections, ICMP and ICMPv6 (ping, path MTU, IPv6 neighbour discovery),
+  own connections, ICMP and ICMPv6 (ping, path MTU, IPv6 neighbour discovery,
+  multicast listener queries; `meta l4proto`, so extension headers do not hide it),
   DHCP and DHCPv6 replies, and DNS from Podman containers to `aardvark-dns`.
   Dropped packets are counted (`nft list chain inet filter input`).
 - **forward**: drops by default. Allowed: replies, traffic out of Docker

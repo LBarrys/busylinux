@@ -41,6 +41,32 @@ rescue shell (with the network up: `udhcpc -i eth0`).
 the network down on purpose: `doas nft -f /etc/nftables.conf` shows the error.
 See [Network and firewall](Network-and-Firewall.md#failing-closed).
 
+**Some downloads fail with `Host is unreachable`, others work.** Usually
+the router announces IPv6 but does not carry it. The machine gets IPv6
+addresses and a default route from the router's announcements, so musl tries
+a host's IPv6 address first. BusyBox `wget` does not fall back to IPv4.
+Hosts without IPv6 (GitHub, for one) keep working, which makes it look random.
+Check:
+
+```sh
+ip -6 route | grep default                 # a route via the router: IPv6 is on
+doas ping -6 -c 3 2606:4700:4700::1111     # no replies: it does not get out
+doas ping -4 -c 3 1.1.1.1                  # replies: IPv4 is fine
+```
+
+If `ping -6` gets nothing while `ping -4` works, look at the router's IPv6
+(WAN) settings, or turn IPv6 off there. Meanwhile, turn it off on the network
+card here; `::1` on loopback stays:
+
+```sh
+printf 'net.ipv6.conf.default.disable_ipv6=1\nnet.ipv6.conf.eth0.disable_ipv6=1\n' |
+    doas tee /etc/sysctl.d/30-no-ipv6.conf
+doas sysctl -p /etc/sysctl.d/30-no-ipv6.conf
+```
+
+Delete the file and reboot once the router carries IPv6. The firewall is not
+the cause: it accepts every ICMPv6 message, neighbour discovery included.
+
 **DNS stopped working after WARP.** `/etc/resolv.conf` is locked while WARP is
 on. `doas warp off` unlocks and restores it. If WARP is down but the file is
 still locked: `doas chattr -i /etc/resolv.conf`.

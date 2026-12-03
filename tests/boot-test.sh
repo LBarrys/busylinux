@@ -160,6 +160,11 @@ pass "desktop packages load"
 limit=300
 check dwl         'apk add -q dbus font-dejavu "!dbus-daemon-launch-helper" >/dev/null 2>&1 && mkdir -p -m 700 /tmp/xdg && (XDG_RUNTIME_DIR=/tmp/xdg WLR_BACKENDS=headless WLR_RENDERER=pixman dbus-run-session -- dwl >/tmp/dwl.log 2>&1 &) && sleep 10 && pidof dwl >/dev/null && ls /tmp/xdg/wayland-* >/dev/null && kill $(pidof dwl) || { tail -n 20 /tmp/dwl.log; false; }'
 limit=90
+# claude-box as a normal user, on this kernel: confined to its directory, with
+# bash as SHELL; with -i, apk add into its own system and not this one.
+limit=300
+check claude-box  'adduser -D boxtest >/dev/null 2>&1; apk add -q bubblewrap bash >/dev/null 2>&1 && install -m755 /root/busylinux/tools/claude-box /usr/local/bin/ && printf "#!/bin/sh\ntouch ok && ! touch /usr/x 2>/dev/null && [ \"\$SHELL\" = /bin/bash ] && [ -z \"\${LEAK:-}\" ] && [ ! -e /root/busylinux ]\n" > /usr/local/bin/boxcheck && chmod 755 /usr/local/bin/boxcheck && cd /home/boxtest && su boxtest -c "LEAK=1 CLAUDE_BOX_CMD=boxcheck claude-box" && [ -e ok ] && [ ! -e /usr/x ] && su boxtest -c "CLAUDE_BOX_CMD=sh claude-box -i -- -c \"apk add -q jq && jq --version\"" >/tmp/box.log 2>&1 && grep -q "^jq-" /tmp/box.log && ! command -v jq >/dev/null; s=$?; cd /; [ "$s" = 0 ] || { tail -n 10 /tmp/box.log; false; }'
+limit=90
 # The test edited /etc/inittab, so updating busylinux-init left inittab.apk-new.
 check apk-new     'grep -q "/etc/inittab.apk-new" /tmp/update.log'
 check doctor      '/root/busylinux/tools/doctor >/tmp/doctor.log 2>&1; grep -q "^WARN  /etc/inittab.apk-new" /tmp/doctor.log && [ "$(grep -c "^WARN" /tmp/doctor.log)" = "$(grep -c "^WARN.*apk-new" /tmp/doctor.log)" ] || { cat /tmp/doctor.log; false; }'

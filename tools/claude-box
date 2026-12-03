@@ -1,0 +1,116 @@
+#!/bin/sh
+# claude-box: Claude Code in a bubblewrap sandbox.
+#
+#   claude-box [-i] [-r DIR]... [-w DIR]... [-- CLAUDE ARGS]
+#   claude-box --reset       delete the -i system and all it installed
+#
+# Needs bubblewrap, and bash for Claude Code's commands. Run it from here or
+# copy it into ~/.local/bin. See wiki/Claude-Code.md.
+#
+# Sees the whole CPU, RAM and GPU (/dev/dri, /sys). Can write only to the
+# current directory, to each -w DIR, and to its own ~/.claude; can read each
+# -r DIR. The rest of $HOME is an empty tmpfs.
+#
+# Without -i it runs on this system, read-only, and cannot install anything.
+# With -i it runs on its own small Alpine system in
+# ~/.local/share/claude-box/root, made on first use, where it is root and can
+# apk add whatever its tests need. That root is only root inside the box, and
+# nothing it installs touches the real system.
+#
+# CLAUDE_BOX_CMD runs something else in the same box (default: claude).
+set -eu
+
+ROOT=${XDG_DATA_HOME:-$HOME/.local/share}/claude-box/root
+die() { printf 'claude-box: %s\n' "$*" >&2; exit 1; }
+
+install='' ro='' rw=$PWD
+while [ $# -gt 0 ]; do
+    case $1 in
+        --reset) [ ! -d "$ROOT" ] || { chmod -R u+w "$ROOT"; rm -rf "$ROOT"; }
+                 echo "claude-box: the -i system is gone"; exit 0 ;;
+        -i) install=1; shift ;;
+        -r) [ -d "${2:-}" ] || die "-r needs a directory"
+            ro="$ro
+$(cd "$2" && pwd -P)"; shift 2 ;;
+        -w) [ -d "${2:-}" ] || die "-w needs a directory"
+            rw="$rw
+$(cd "$2" && pwd -P)"; shift 2 ;;
+        --) shift; break ;;
+        *)  break ;;
+    esac
+done
+
+command -v bwrap > /dev/null || die "needs bubblewrap: doas apk add bubblewrap"
+mkdir -p "$HOME/.claude"
+[ -e "$HOME/.claude.json" ] || printf '{}\n' > "$HOME/.claude.json"
+cmd=${CLAUDE_BOX_CMD:-claude}
+claude=$(command -v claude || :)
+
+# The -i system: Alpine's base, from this machine's repositories and keys,
+# made as root inside a box (chroot is needed for the packages' scripts).
+if [ -n "$install" ] && [ ! -x "$ROOT/bin/busybox" ]; then
+    echo "claude-box: making its own Alpine system in $ROOT"
+    mkdir -p "$ROOT"
+    bwrap --unshare-all --share-net --uid 0 --gid 0 --cap-add CAP_SYS_CHROOT \
+        --ro-bind / / --bind "$ROOT" /mnt --proc /proc --dev /dev --tmpfs /tmp \
+        apk --root /mnt --initdb --quiet --keys-dir /etc/apk/keys \
+            --repositories-file /etc/apk/repositories \
+            add alpine-baselayout busybox apk-tools alpine-keys ca-certificates git bash ||
+        die "could not make $ROOT"
+    cp /etc/apk/repositories "$ROOT/etc/apk/repositories"
+    cp /etc/apk/keys/* "$ROOT/etc/apk/keys/"
+fi
+
+# Claude Code wants bash (or zsh) for its commands, not BusyBox's sh.
+sys=${install:+$ROOT}
+shell=/bin/sh
+for s in /bin/bash /usr/bin/bash /bin/zsh /usr/bin/zsh; do
+    [ -x "$sys$s" ] && { shell=$s; break; }
+done
+if [ "$shell" = /bin/sh ] && [ -z "${CLAUDE_BOX_CMD:-}" ]; then
+    fix='doas apk add bash'
+    [ -z "$install" ] || fix='CLAUDE_BOX_CMD=apk claude-box -i -- add bash'
+    echo "claude-box: no bash here, and Claude Code needs it: $fix" >&2
+fi
+
+# Claude's own arguments stay in "$@"; bwrap's go in front of them.
+set -- "$cmd" "$@"
+IFS='
+'
+for d in $rw; do [ -n "$d" ] && set -- --bind "$d" "$d" "$@"; done
+for d in $ro; do [ -n "$d" ] && set -- --ro-bind "$d" "$d" "$@"; done
+unset IFS
+if [ -n "$install" ]; then
+    # Its own system, writable, with this machine's DNS, local @busylinux
+    # repository and claude; root inside the box only.
+    # The certificates this machine trusts, beside the box's own.
+    set -- --ro-bind /etc/resolv.conf /etc/resolv.conf \
+        --ro-bind-try /etc/ssl/certs/ca-certificates.crt /run/host-ca.crt \
+        --setenv SSL_CERT_FILE /run/host-ca.crt \
+        --ro-bind-try /var/lib/busylinux/repo /var/lib/busylinux/repo \
+        ${claude:+--ro-bind "$claude" /usr/local/bin/claude} "$@"
+else
+    for d in /bin /sbin /lib /usr /etc /opt; do
+        if [ -L "$d" ]; then set -- --symlink "$(readlink "$d")" "$d" "$@"
+        elif [ -d "$d" ]; then set -- --ro-bind "$d" "$d" "$@"; fi
+    done
+fi
+
+# Mount order matters: the -i root first, the directories given last.
+exec bwrap \
+    --unshare-all --share-net --die-with-parent --hostname claude-box \
+    ${install:+--uid 0 --gid 0 --bind "$ROOT" /} \
+    --proc /proc --dev /dev --dev-bind-try /dev/dri /dev/dri \
+    --ro-bind /sys /sys --tmpfs /tmp --tmpfs /run \
+    --tmpfs "$HOME" \
+    --bind "$HOME/.claude" "$HOME/.claude" \
+    --bind "$HOME/.claude.json" "$HOME/.claude.json" \
+    --ro-bind-try "$HOME/.gitconfig" "$HOME/.gitconfig" \
+    --ro-bind-try "$HOME/.config/git" "$HOME/.config/git" \
+    --clearenv \
+    --setenv HOME "$HOME" --setenv USER "${USER:-$(id -un)}" \
+    --setenv PATH /usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+    --setenv TERM "${TERM:-xterm-256color}" --setenv COLORTERM "${COLORTERM:-truecolor}" \
+    --setenv LANG "${LANG:-C.UTF-8}" --setenv SHELL "$shell" \
+    --chdir "$PWD" \
+    "$@"

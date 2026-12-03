@@ -7,6 +7,7 @@ Using it
 - [Steam and games](Steam-and-Games.md)
 - [Cloudflare WARP](Cloudflare-WARP.md)
 - [Docker, Podman, ROCm](Docker-and-ROCm.md)
+- [Claude Code](Claude-Code.md)
 - [Troubleshooting](Troubleshooting.md)
 
 How it works

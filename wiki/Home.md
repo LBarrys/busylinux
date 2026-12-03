@@ -16,6 +16,7 @@ wiki explains the rest.
 - [Steam and games](Steam-and-Games.md): the Arch tree, Proton, umu, MangoHud, gamescope, controllers
 - [Cloudflare WARP](Cloudflare-WARP.md): WireGuard without the official client
 - [Docker, Podman and ROCm](Docker-and-ROCm.md)
+- [Claude Code](Claude-Code.md): updates, and `claude-box`, a sandbox that can still install packages
 - [Troubleshooting](Troubleshooting.md): known messages and their fixes
 
 ## How it works

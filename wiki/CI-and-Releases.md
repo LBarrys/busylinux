@@ -58,6 +58,11 @@ succeed:
 - `update.sh` rebuilds two recipes in its build root, leaves no build tools,
   and reports the `.apk-new` it caused; `doctor` warns about it and nothing else
 - the desktop packages install with every library found, and dwl starts headless
+- `claude-box` confines a user to its directory, and with `-i` installs into its own system
+- the kernel is locked down; apk's hook kept snapshots, which `rollback` reads
+- a hotplugged USB stick is mounted under `/media` for `plugdev`, written to as a
+  user, and unmounted once pulled out
+- `tools/dot` resolves names through unbound over TLS, and `dot off` goes back
 - **the power button**: rcK runs, a slow service gets its time to stop, the
   root file system is left clean, and services logged to syslog, not the console
 
@@ -80,6 +85,27 @@ pull requests**.
 
 Review the pull request when CI is green, and merge it. Then
 `doas tools/update.sh linux-busylinux` and reboot.
+
+## Upstream (`.github/workflows/upstream.yml`)
+
+Every Wednesday, `.github/upstream.sh` compares each source in
+`pkgs/*/sources` with its upstream:
+
+- **git sources and GitHub, Codeberg and netfilter.org downloads**: the
+  release tags (digits and dots, no `-rc`, `-dev` or `-beta`);
+- **npm**: the registry's `latest`;
+- **BusyBox, KDE Plasma and Unifont**: their download directories.
+
+The kernel is left to `kernel.yml`. The workflow keeps **one issue**, "Newer
+upstream releases for pkgs/", listing each recipe with `current -> latest`,
+rewrites it every week, and closes it once every recipe is current. It only
+reads and reports: bumping a recipe means a new checksum and a build, which
+belong in a pull request of their own. A source it cannot compare that week is
+listed as `unchecked`.
+
+```sh
+sh .github/upstream.sh      # the same check, locally
+```
 
 ## Dependabot
 

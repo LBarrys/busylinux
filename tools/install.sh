@@ -11,7 +11,7 @@ Installs BusyLinux from out/rootfs.tar.gz. UEFI only; erases the whole disk.
 Partition 1 is a 1 GiB ESP at /boot (kernel and Limine), partition 2 an ext4
 root named busylinux-root, which the kernel mounts itself. --timezone needs tzdata and --keymap needs
 kbd-bkeymaps on the system running this script. --user joins video, input,
-audio, seat and wheel.
+audio, seat, wheel and plugdev.
 EOT
 }
 
@@ -123,7 +123,7 @@ fi
 if [ -n "$USER_NAME" ]; then
     chroot "$MNT" adduser -D "$USER_NAME"
     for g in seat wheel; do chroot "$MNT" addgroup -S "$g" 2>/dev/null || :; done
-    for g in video input audio seat wheel; do chroot "$MNT" addgroup "$USER_NAME" "$g"; done
+    for g in video input audio seat wheel plugdev; do chroot "$MNT" addgroup "$USER_NAME" "$g"; done
 fi
 if [ -t 0 ]; then
     log "Passwords"

@@ -20,7 +20,7 @@ jobs:
           f=pkgs/busylinux-init/files
           shellcheck -S warning -s sh tools/* tests/*.sh .github/*.sh pkgs/*/build \
             "$f"/rc? "$f"/sv* "$f"/supervise "$f"/acpi-poweroff \
-            "$f"/busylinux.sh
+            "$f"/busylinux.sh "$f"/snapshot.hook pkgs/*/scripts/*
 
       - name: nftables ruleset
         run: |

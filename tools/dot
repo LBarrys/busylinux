@@ -1,0 +1,125 @@
+#!/bin/sh
+# DNS over TLS: a local unbound that sends every lookup encrypted.
+set -eu
+
+usage() {
+    cat <<'EOT'
+    dot on [cloudflare|quad9]   look up names through unbound, over TLS
+    dot off                     back to the DNS servers DHCP gives
+    dot status                  whether it is on, and a test lookup
+
+Without it, names are looked up in plain text at the DNS servers DHCP names,
+usually your ISP's, which sees and can change them. With it, unbound listens
+on 127.0.0.1 and ::1, /etc/resolv.conf points there, and unbound forwards
+every lookup over TLS (port 853) to Cloudflare (default) or Quad9, checking
+their certificates. udhcpc stops writing /etc/resolv.conf while it is on.
+WARP sends DNS through its tunnel by itself: turn WARP off before changing
+this. Through doas when not root.
+EOT
+}
+
+CONF=/etc/unbound/busylinux-dot.conf
+SV=/etc/service/unbound
+UDHCPC=/etc/udhcpc/udhcpc.conf
+MARK='# tools/dot'
+TOOLS=$(cd "$(dirname "$0")" && pwd -P)
+die() { printf 'dot: %s\n' "$*" >&2; exit 1; }
+
+case ${1:-} in -h|--help|'') usage; exit 0 ;; esac
+[ "$(id -u)" = 0 ] || exec doas "$TOOLS/dot" "$@"
+warp_up() { ip link show wgcf > /dev/null 2>&1; }
+answers() { nslookup -timeout=3 cloudflare.com 127.0.0.1 > /dev/null 2>&1; }
+
+on() {
+    warp_up && die "WARP is up and already carries DNS; warp off first"
+    case ${1:-cloudflare} in
+        cloudflare) servers='1.1.1.1@853#cloudflare-dns.com 1.0.0.1@853#cloudflare-dns.com
+2606:4700:4700::1111@853#cloudflare-dns.com 2606:4700:4700::1001@853#cloudflare-dns.com' ;;
+        quad9)      servers='9.9.9.9@853#dns.quad9.net 149.112.112.112@853#dns.quad9.net
+2620:fe::fe@853#dns.quad9.net 2620:fe::9@853#dns.quad9.net' ;;
+        *)          die "unknown resolver $1: cloudflare or quad9" ;;
+    esac
+    command -v unbound > /dev/null || apk add -q unbound
+
+    mkdir -p "${CONF%/*}"
+    {
+        cat <<'EOT'
+# Written by tools/dot; dot on writes it again.
+server:
+    interface: 127.0.0.1
+    interface: ::1
+    do-daemonize: no
+    username: unbound
+    chroot: ""
+    use-syslog: no
+    logfile: ""
+    verbosity: 1
+    tls-cert-bundle: /etc/ssl/certs/ca-certificates.crt
+    hide-identity: yes
+    hide-version: yes
+    qname-minimisation: yes
+    prefetch: yes
+forward-zone:
+    name: "."
+    forward-tls-upstream: yes
+EOT
+        for s in $servers; do echo "    forward-addr: $s"; done
+    } > "$CONF"
+    unbound-checkconf "$CONF" > /dev/null || die "unbound does not accept $CONF"
+
+    mkdir -p "$SV/log"
+    printf '#!/bin/sh\nexec unbound -d -c %s 2>&1\n' "$CONF" > "$SV/run"
+    printf '#!/bin/sh\nexec logger -t unbound\n' > "$SV/log/run"
+    chmod 755 "$SV/run" "$SV/log/run"
+    sv restart "$SV" > /dev/null 2>&1 || :   # runit starts it within 5 s if it is new
+    i=0
+    until answers; do
+        i=$((i + 1))
+        [ "$i" -lt 15 ] || { off quiet; die "unbound did not answer; it is off again (grep unbound /var/log/messages)"; }
+        sleep 1
+    done
+
+    # udhcpc's script leaves /etc/resolv.conf alone while this line is there.
+    mkdir -p "${UDHCPC%/*}"
+    if ! grep -q "$MARK" "$UDHCPC" 2>/dev/null; then
+        echo "RESOLV_CONF=no $MARK" >> "$UDHCPC"
+    fi
+    printf 'nameserver 127.0.0.1\nnameserver ::1\n' > /etc/resolv.conf
+    echo "DNS goes over TLS to ${1:-cloudflare} now."
+}
+
+off() {
+    if [ "${1:-}" != quiet ]; then
+        warp_up && die "WARP is up and keeps /etc/resolv.conf; warp off first"
+    fi
+    if [ -d "$SV" ]; then
+        sv down "$SV" > /dev/null 2>&1 || :
+        rm -rf "$SV"
+    fi
+    if [ -f "$UDHCPC" ]; then
+        sed -i "/$MARK\$/d" "$UDHCPC"
+        [ -s "$UDHCPC" ] || rm -f "$UDHCPC"
+    fi
+    [ "${1:-}" = quiet ] && return
+    # A new lease writes the DHCP servers back into /etc/resolv.conf.
+    if grep -q '^nameserver \(127\.0\.0\.1\|::1\)$' /etc/resolv.conf 2>/dev/null; then
+        sv restart /etc/service/dhcp > /dev/null 2>&1 || :
+        i=0
+        while grep -q '^nameserver 127\.0\.0\.1$' /etc/resolv.conf && [ "$i" -lt 15 ]; do
+            sleep 1; i=$((i + 1))
+        done
+    fi
+    echo "DNS goes to the DHCP servers again: $(sed -n 's/^nameserver //p' /etc/resolv.conf | tr '\n' ' ')"
+}
+
+case $1 in
+    on)     on "${2:-}" ;;
+    off)    off ;;
+    status) if [ -d "$SV" ] && grep -q '^nameserver 127\.0\.0\.1$' /etc/resolv.conf; then
+                printf 'on: %s; ' "$(sed -n 's/.*#//p' "$CONF" | sort -u | tr '\n' ' ')"
+                if answers; then echo "unbound answers"; else echo "unbound does not answer"; fi
+            else
+                echo "off: DNS goes to $(sed -n 's/^nameserver //p' /etc/resolv.conf | tr '\n' ' ')"
+            fi ;;
+    *)      usage; exit 1 ;;
+esac

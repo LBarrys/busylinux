@@ -1,0 +1,51 @@
+name: Upstream
+
+# Every week, compares pkgs/*/sources with upstream and keeps one issue
+# listing the newer releases; closes it once every recipe is current.
+# The kernel is kernel.yml's.
+on:
+  schedule:
+    - cron: "41 6 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare pkgs/ with upstream
+        run: sh .github/upstream.sh | tee report.txt
+
+      - name: Keep one issue up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Newer upstream releases for pkgs/"
+          n=$(gh issue list --state open --limit 200 --json number,title \
+              --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ ! -s report.txt ]; then
+            [ -z "$n" ] || gh issue close "$n" --comment "Every recipe is current again."
+            exit 0
+          fi
+          {
+            echo "This week's check of \`pkgs/*/sources\` against upstream found newer releases:"
+            echo
+            echo '```'
+            cat report.txt
+            echo '```'
+            echo
+            echo "For each, update the recipe's \`meta\` version, \`sources\` and \`sha256sums\`;"
+            echo "\`tools/update.sh\` names the checksum a new source needs. \"unchecked\" sources"
+            echo "could not be compared this week. This issue is rewritten every week and closed"
+            echo "once every recipe is current."
+          } > body.md
+          if [ -n "$n" ]; then
+            gh issue edit "$n" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi

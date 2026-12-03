@@ -77,6 +77,7 @@ script, and optionally `log/run`:
 | `dbus` | once `dbus` is installed: the system bus |
 | `scx` | the sched_ext scheduler `/etc/scx.conf` names; none by default (below) |
 | `cpu` | the CPU's energy preference and boost from `/etc/cpu.conf`; the kernel's by default (below) |
+| `automount` | USB drives under `/media`; see [Desktop](Desktop.md#usb-drives) |
 
 `seatd` and `dbus` sleep for a minute and look again while their program is
 missing, so installing it later is enough. No reboot needed.

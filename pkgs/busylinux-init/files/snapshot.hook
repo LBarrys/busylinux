@@ -1,0 +1,45 @@
+#!/bin/sh
+# apk runs this before and after every change. Before one, it keeps a record
+# of the system in /var/lib/busylinux/snapshots: the installed packages and
+# their versions, /etc/apk/world and /etc. tools/rollback lists them and goes
+# back to one. It must never fail: a failing hook stops apk.
+[ "$1" = pre-commit ] || exit 0
+D=/var/lib/busylinux/snapshots KEEP=30
+
+# apk keeps every package it downloads here, so an older version stays
+# installable after the mirrors drop it. apk cache clean empties it.
+[ -e /etc/apk/cache ] || { mkdir -p /var/cache/apk && ln -s /var/cache/apk /etc/apk/cache; } 2>/dev/null
+
+# Not halfway through a build or setup: update.sh and warp-setup add their
+# tools as a virtual package, which /etc/apk/world names with a leading dot.
+grep -q '^\.' /etc/apk/world 2>/dev/null && exit 0
+db=/lib/apk/db/installed
+[ -f "$db" ] || db=/usr/lib/apk/db/installed
+[ -f "$db" ] || exit 0
+
+umask 077
+mkdir -p "$D" 2>/dev/null || exit 0
+t=$(mktemp -d "$D/.new.XXXXXX" 2>/dev/null) || exit 0
+{
+    awk '/^P:/ { p = substr($0, 3) } /^V:/ { print p, substr($0, 3) }' "$db" | sort > "$t/packages" &&
+    cp /etc/apk/world "$t/world" &&
+    tar -C / -czf "$t/etc.tar.gz" etc
+} 2>/dev/null || { rm -rf "$t"; exit 0; }
+
+# Nothing changed since the last one: no new snapshot.
+list() { for d in "$D"/*/; do [ -f "${d}packages" ] && basename "$d"; done | sort; }
+last=$(list | tail -n 1)
+if [ -n "$last" ] && cmp -s "$t/packages" "$D/$last/packages" && cmp -s "$t/world" "$D/$last/world" &&
+   [ "$(tar -tvzf "$t/etc.tar.gz" | md5sum)" = "$(tar -tvzf "$D/$last/etc.tar.gz" | md5sum)" ]; then
+    rm -rf "$t"
+    exit 0
+fi
+# Named by time; apk can run more than once a second.
+n=$(date +%Y%m%d-%H%M%S) i=1
+while [ -e "$D/$n" ]; do i=$((i + 1)); n=$(printf '%s.%02d' "${n%%.*}" "$i"); done
+mv "$t" "$D/$n" 2>/dev/null || rm -rf "$t"
+
+# The newest KEEP.
+list | awk -v k="$KEEP" '{ a[NR] = $0 } END { for (i = 1; i <= NR - k; i++) print a[i] }' |
+    while read -r old; do rm -rf "${D:?}/$old"; done
+exit 0

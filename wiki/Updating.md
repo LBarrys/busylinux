@@ -51,6 +51,37 @@ rebuild of the same version: each build signs its modules with a key of its own,
 so until then the running kernel refuses any module it has not loaded yet
 (`wireguard` for `warp on`, for one). `doctor` says so until you do.
 
+## Undoing an update
+
+Before every apk change, a hook from busylinux-init
+(`/etc/apk/commit_hooks.d/busylinux-snapshot.hook`) keeps a snapshot in
+`/var/lib/busylinux/snapshots`: every installed package with its version,
+`/etc/apk/world`, and `/etc`. It keeps the newest 30, skips a change that
+leaves everything as it was, and skips `update.sh`'s builds (their tools come
+and go as the virtual `.busylinux-build`). The hook also turns on apk's cache
+(`/etc/apk/cache` -> `/var/cache/apk`), which keeps every downloaded package,
+so an old version stays installable after Alpine's mirrors drop it. This
+repository's packages stay in the local repository anyway.
+
+```sh
+tools/rollback                  # the snapshots, newest first
+tools/rollback show 1           # what changed since: packages, world, /etc
+tools/rollback packages 1       # put the packages back as they were
+tools/rollback etc 1 /etc/nftables.conf   # put a file back
+tools/rollback unpin            # once a fix is out; then apk upgrade
+```
+
+`rollback packages` pins each changed package to its old version in
+`/etc/apk/world` (`NAME=VERSION`, or `NAME><HASH` for a file from the cache),
+so `apk upgrade` leaves it there, and removes what was added since. A version
+neither a repository nor the cache has any more is listed and left as it is.
+`rollback unpin` lifts the pins and drops from `/etc/apk/world` what only
+pinning put there.
+
+The cache grows with each update. `doctor` warns above 2 GB; `apk cache clean`
+then keeps only the installed versions, so it also ends rolling back past them.
+A snapshot holds `/etc/shadow` too, so the directory is root's alone.
+
 ## `.apk-new` files
 
 When an update brings a new version of a file in `/etc` that you have edited,
@@ -75,6 +106,8 @@ a `WARN`:
 - each recipe's installed version against `pkgs/`, and whether it is pinned
 - leftovers of interrupted builds or setups (`.busylinux-build`, `.warp-setup` in `/etc/apk/world`)
 - `.apk-new` files
+- packages `tools/rollback` holds back, and apk's cache above 2 GB
+- users in `wheel` but not `plugdev`, who cannot write to USB drives
 - every runit service is up, and mdevd runs
 - services use mimalloc, zram swap is on, the firewall is loaded, `/` is under 90% full
 

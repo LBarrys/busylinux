@@ -1,5 +1,5 @@
 version=6.18.66
-release=0
+release=1
 desc="Linux kernel built from tinyconfig for Ryzen 7000 / Radeon RX 7000 hardware, with the scx_simple sched_ext scheduler"
 url=https://www.kernel.org/
 license=GPL-2.0-only

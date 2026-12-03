@@ -93,11 +93,17 @@ off() {
         warp_up && die "WARP is up and keeps /etc/resolv.conf; warp off first"
     fi
     if [ -d "$SV" ]; then
-        sv down "$SV" > /dev/null 2>&1 || :
-        rm -rf "$SV"
+        # runsvdir ignores dot names and stops the runsv of a directory that
+        # went away; it finishes in the renamed one, deleted once it is done.
+        gone=/etc/service/.unbound-removed
+        rm -rf "$gone"
+        mv "$SV" "$gone"
+        i=0
+        while pgrep -f '^runsv unbound$' > /dev/null && [ "$i" -lt 20 ]; do sleep 1; i=$((i + 1)); done
+        rm -rf "$gone"
     fi
     if [ -f "$UDHCPC" ]; then
-        sed -i "/$MARK\$/d" "$UDHCPC"
+        sed -i "\\|$MARK\$|d" "$UDHCPC"
         [ -s "$UDHCPC" ] || rm -f "$UDHCPC"
     fi
     [ "${1:-}" = quiet ] && return

@@ -14,6 +14,17 @@ Nothing upgrades or checks by itself. To see what is waiting:
 doas apk update -q && apk version -l '<'
 ```
 
+The mirror is in `/etc/apk/repositories`. New installs use Alpine's own CDN,
+`https://cdn.alpinelinux.org`, which has new packages as soon as Alpine builds
+them; other mirrors can lag behind by hours or days. To switch an installed
+system to it (`update.sh`'s build root follows the same file):
+
+```sh
+doas sed -i -E 's#^(@testing )?https?://[^ ]*/edge/#\1https://cdn.alpinelinux.org/edge/#' /etc/apk/repositories
+cat /etc/apk/repositories
+doas apk update
+```
+
 ## This repository's packages
 
 `linux-busylinux`, `busylinux-init`, `libudev-zero`, `nftables`, `dwl`,

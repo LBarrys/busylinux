@@ -28,7 +28,7 @@ Options, as `-e NAME=value`:
 | `PACKAGES="..."` | extra Alpine packages for the image, e.g. `PACKAGES="vim htop"` |
 | `VM_SUPPORT=1` | adds the virtio and QEMU drivers (`pkgs/linux-busylinux/files/vm.config`) |
 | `MENUCONFIG=1` | opens `make menuconfig` before the kernel builds (with `-it`) |
-| `ALPINE_MIRROR=...` | another Alpine mirror |
+| `ALPINE_MIRROR=...` | another Alpine mirror; the default is Alpine's own CDN, `https://cdn.alpinelinux.org` |
 
 ### The cache volume
 

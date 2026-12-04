@@ -3,7 +3,8 @@
 # Alpine edge, inside the builder container. See the README.
 set -eu
 
-ALPINE_MIRROR=${ALPINE_MIRROR:-https://mirror.maeen.sa/alpine}
+# Alpine's own CDN, which has new packages as soon as they are built.
+ALPINE_MIRROR=${ALPINE_MIRROR:-https://cdn.alpinelinux.org}
 PACKAGES=${PACKAGES:-}
 BASE="alpine-baselayout alpine-keys apk-tools busybox busybox-binsh
       doas e2fsprogs mdev-conf mdevd musl-utils amd-ucode nftables@busylinux busybox-runit@busylinux limine-efi-x86_64

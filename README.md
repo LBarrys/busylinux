@@ -33,8 +33,7 @@ doas tools/doctor                  # anything that needs you
 
 ## More
 
-Everything else (the desktop, Steam, WARP, how it all works) is in the
-[wiki](wiki/Home.md).
+Everything else is in the [wiki](wiki/Home.md).
 
 ## License
 

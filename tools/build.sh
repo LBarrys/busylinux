@@ -31,6 +31,8 @@ cp "$CACHE/keys/pub/busylinux.rsa.pub" /etc/apk/keys/
 
 keep=''
 for r in $(recipes); do
+    # options="manual": built on the machine only, when named (update.sh firefox).
+    case " $(field "$r" options) " in *" manual "*) log "$r: manual, skipped"; continue ;; esac
     pkgver=$(field "$r" version)-r$(field "$r" release)
     keep="$keep $r-$pkgver.apk"
     s="$pkgver $(stamp "$r")"

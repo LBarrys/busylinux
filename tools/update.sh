@@ -6,7 +6,7 @@ usage() {
 Builds this repository's packages on the machine itself and installs them.
 
     update.sh [--yes] recipe...     the named recipes, e.g. libudev-zero or linux-busylinux
-    update.sh [--yes] --all         every recipe
+    update.sh [--yes] --all         every recipe but the manual ones (firefox)
     update.sh                       list the recipes
 
 Run as root from a checkout. Recipes build in a separate Alpine root under
@@ -40,12 +40,14 @@ installed() {
     apk list --installed "$1" 2>/dev/null | sed -n "s/^$1-\([0-9][^ ]*\) .*/\1/p"
 }
 
+manual() { case " $(field "$1" options) " in *" manual "*) ;; *) return 1 ;; esac; }
+
 if [ "$ALL" = 1 ]; then
-    # shellcheck disable=SC2046
-    set -- $(recipes)
+    set --
+    for r in $(recipes); do manual "$r" || set -- "$@" "$r"; done
 elif [ $# -eq 0 ]; then
     for r in $(recipes); do
-        info "$r $(field "$r" version)-r$(field "$r" release), installed: $(installed "$r")"
+        info "$r $(field "$r" version)-r$(field "$r" release)$(! manual "$r" || echo ' (manual)'), installed: $(installed "$r")"
     done
     exit 0
 fi

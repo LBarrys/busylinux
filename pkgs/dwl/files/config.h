@@ -155,7 +155,7 @@ sendscratchpad(const Arg *arg)
 }
 
 static const char *termcmd[] = { "footclient", NULL };
-static const char *browsercmd[] = { "firefox-esr", NULL };
+static const char *browsercmd[] = { "firefox", NULL };
 static const char *fmcmd[] = { "footclient", "-e", "sh", "-ic", "file-manager", NULL };   /* lbsutils */
 /* tray icon menus (right click), shown with fuzzel on the focused monitor */
 static const char *dmenucmd[] = { "/bin/sh", "-c",

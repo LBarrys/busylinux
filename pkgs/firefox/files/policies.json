@@ -1,0 +1,263 @@
+{
+  "policies": {
+    "Bookmarks": [
+      {
+        "Title": "",
+        "URL": "https://www.youtube.com/",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://www.twitch.tv/directory/following",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://discord.com/channels/@me",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://web.whatsapp.com/",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://www.reddit.com/new/?feed=home",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://web.telegram.org/k/",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://account.proton.me/switch",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://mail.google.com/mail/u/1/#inbox",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://timesprayer.com/prayer-times-in-riyadh.html",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://x.com/home",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "",
+        "URL": "https://steamdb.info/upcoming/free/",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "Codeberg",
+        "URL": "https://codeberg.org/LBarrys",
+        "Placement": "toolbar",
+        "Folder": "Dev"
+      },
+      {
+        "Title": "Github",
+        "URL": "https://github.com/LBarrys",
+        "Placement": "toolbar",
+        "Folder": "Dev"
+      },
+      {
+        "Title": "Gemini",
+        "URL": "https://gemini.google.com/app",
+        "Placement": "toolbar",
+        "Folder": "AI"
+      },
+      {
+        "Title": "Claude",
+        "URL": "https://claude.ai/new",
+        "Placement": "toolbar",
+        "Folder": "AI"
+      }
+    ],
+    "AIControls": {
+      "Default": {
+        "Value": "blocked",
+        "Locked": true
+      },
+      "Translations": {
+        "Value": "blocked",
+        "Locked": true
+      },
+      "PDFAltText": {
+        "Value": "blocked",
+        "Locked": true
+      },
+      "SmartTabGroups": {
+        "Value": "blocked",
+        "Locked": true
+      },
+      "LinkPreviewKeyPoints": {
+        "Value": "blocked",
+        "Locked": true
+      },
+      "SidebarChatbot": {
+        "Value": "blocked",
+        "Locked": true
+      },
+      "SmartWindow": {
+        "Value": "blocked",
+        "Locked": true
+      },
+      "SpeechRecognition": {
+        "Value": "blocked",
+        "Locked": true
+      },
+      "CustomWidgets": {
+        "Value": "blocked",
+        "Locked": true
+      }
+    },
+    "AutofillAddressEnabled": false,
+    "AutofillCreditCardEnabled": false,
+    "CNSA2KeyAgreementEnabled": true,
+    "CaptivePortal": false,
+    "DefaultSerialGuardSetting": 2,
+    "DisableAccounts": true,
+    "DisableAppUpdate": true,
+    "DisableDefaultBrowserAgent": true,
+    "DisableDeveloperTools": false,
+    "DisableFeedbackCommands": true,
+    "DisableFirefoxStudies": true,
+    "DisableFormHistory": true,
+    "DisablePocket": true,
+    "DisablePrivateBrowsing": true,
+    "DisableRemoteImprovements": true,
+    "DisableTelemetry": true,
+    "DisplayBookmarksToolbar": "always",
+    "DNSOverHTTPS": {
+      "Enabled": true,
+      "ProviderURL": "https://dns.quad9.net/dns-query",
+      "Locked": true,
+      "Fallback": false
+    },
+    "DontCheckDefaultBrowser": true,
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Locked": true,
+      "Category": "strict",
+      "Cryptomining": true,
+      "Fingerprinting": true,
+      "EmailTracking": true,
+      "SuspectedFingerprinting": true,
+      "BaselineExceptions": true,
+      "ConvenienceExceptions": true
+    },
+    "EncryptedMediaExtensions": {
+      "Enabled": false,
+      "Locked": true
+    },
+    "Extensions": {
+      "Install": [
+        "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi",
+        "https://addons.mozilla.org/firefox/downloads/latest/bitwarden-password-manager/latest.xpi",
+        "https://addons.mozilla.org/firefox/downloads/latest/simple-translate/latest.xpi",
+        "https://addons.mozilla.org/firefox/downloads/latest/sponsorblock/latest.xpi",
+        "https://addons.mozilla.org/firefox/downloads/latest/frankerfacez/latest.xpi"
+      ]
+    },
+    "ExtensionUpdate": true,
+    "FirefoxHome": {
+      "Weather": false,
+      "TopSites": false,
+      "SponsoredTopSites": false,
+      "Highlights": false,
+      "Stories": false,
+      "SponsoredStories": false,
+      "Widgets": {
+        "Enabled": false
+      },
+      "Locked": true
+    },
+    "FirefoxSuggest": {
+      "WebSuggestions": false,
+      "SponsoredSuggestions": false,
+      "ImproveSuggest": false,
+      "OnlineEnabled": false,
+      "Locked": true
+    },
+    "Homepage": {
+      "Locked": true,
+      "StartPage": "none"
+    },
+    "HttpsOnlyMode": "force_enabled",
+    "IPProtectionAvailable": false,
+    "LocalNetworkAccess": {
+      "Enabled": true,
+      "BlockTrackers": true,
+      "EnablePrompting": true
+    },
+    "NetworkPrediction": false,
+    "NewTabPage": false,
+    "NoDefaultBookmarks": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "PasswordManagerEnabled": false,
+    "Permissions": {
+      "Location": {
+        "BlockNewRequests": true,
+        "Locked": false
+      },
+      "Notifications": {
+        "BlockNewRequests": true,
+        "Locked": false
+      },
+      "VirtualReality": {
+        "BlockNewRequests": true,
+        "Locked": false
+      }
+    },
+    "PictureInPicture": {
+      "Enabled": false,
+      "Locked": false
+    },
+    "PostQuantumKeyAgreementEnabled": true,
+    "PromptForDownloadLocation": true,
+    "SearchEngines": {
+      "PreventInstalls": true,
+      "Remove": [
+        "Google",
+        "Bing",
+        "Perplexity",
+        "Wikipedia (en)",
+        "Reddit",
+        "YouTube",
+        "eBay"
+      ],
+      "Default": "DuckDuckGo"
+    },
+    "SearchSuggestEnabled": false,
+    "ShowHomeButton": false,
+    "SkipTermsOfUse": true,
+    "StartDownloadsInTempDirectory": true,
+    "UserMessaging": {
+      "UrlbarInterventions": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false,
+      "FirefoxLabs": false,
+      "WhatsNew": false,
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "Locked": true
+    },
+    "VisualSearchEnabled": false,
+    "XSLTEnabled": false,
+    "Preferences": {
+      "browser.ml.pageAssist.enabled": {
+        "Value": false,
+        "Status": "locked"
+      }
+    }
+  }
+}

@@ -38,7 +38,7 @@ provider_priority=20
 | `depends` | runtime dependencies. Shared libraries are found by themselves (below), so list only programs and data |
 | `makedepends` | Alpine packages needed to build, installed as a virtual `.busylinux-build` package and removed after |
 | `provides`, `replaces`, `provider_priority` | as in apk |
-| `options` | `nostrip` keeps debugging symbols (the kernel) |
+| `options` | `nostrip` keeps debugging symbols (the kernel); `manual` builds the recipe only when named, on the machine: the image build and `update.sh --all` skip it (Firefox) |
 
 The file is sourced by `sh` in a subshell, so recipes cannot leak values
 into each other. Comments are welcome.
@@ -141,6 +141,7 @@ See [Updating](Updating.md) for how that works.
 | `gammastep` | Wayland-only, without GeoClue, GUI or translations |
 | `pipemixer`, `cclip` | not in Alpine |
 | `lbsutils` | this repository's own programs: `file-manager` (terminal file manager, libc only), `viewer` (PDF and image viewer speaking Wayland directly, MuPDF only), `extract` (zip, 7z, rar and tar extractor, libarchive only) and `screenshot` (screenshots, zlib only) |
+| `firefox` | Wayland-only, without WebRTC, DRM (EME), telemetry upload or Wi-Fi scanning, with `syspref.js` built into its defaults and `policies.json` installed; built once, without Alpine's PGO and LTO, and only on the machine (`options="manual"`), see [Desktop](Desktop.md#firefox) |
 | `claude-code` | not in Alpine: Anthropic's own musl build from the npm registry, unstripped (stripping cuts the program off its Bun runtime), updated by the recipe and not by itself |
 | `busylinux-fonts` | fonts Alpine lacks or packages older, with the fontconfig setup that ties them together |
 | `busylinux-themes` | the Colloid Gruvbox GTK theme, and forks of Breeze Light's cursors and Papirus's icons recoloured to match and trimmed by `files/recolour.py` |

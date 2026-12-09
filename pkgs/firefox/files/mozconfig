@@ -1,0 +1,57 @@
+# Alpine's community/firefox mozconfig, trimmed for this machine.
+# The build script adds the target, the objdir and the optimisation flags.
+
+# Left out
+ac_add_options --disable-bootstrap
+ac_add_options --disable-cargo-incremental
+ac_add_options --disable-crashreporter
+ac_add_options --disable-debug
+ac_add_options --disable-debug-symbols
+ac_add_options --disable-install-strip
+ac_add_options --disable-jemalloc
+ac_add_options --disable-strip
+ac_add_options --disable-tests
+ac_add_options --disable-updater
+ac_add_options --disable-backgroundtasks
+ac_add_options --disable-profiling
+# Video and voice calls, screen sharing (WebRTC), and DRM video (EME, Widevine)
+ac_add_options --disable-webrtc
+ac_add_options --disable-eme
+# The machine is wired
+ac_add_options --disable-necko-wifi
+# Telemetry upload, compiled out (official builds have it on by default)
+ac_add_options MOZ_TELEMETRY_REPORTING=
+
+# Kept
+ac_add_options --enable-alsa
+ac_add_options --enable-pulseaudio
+ac_add_options --enable-dbus
+# Wayland only: no X11 code, so it does not run under Xwayland
+ac_add_options --enable-default-toolkit=cairo-gtk3-wayland-only
+ac_add_options --enable-hardening
+ac_add_options --enable-linker=lld
+ac_add_options --enable-official-branding
+ac_add_options --enable-packed-relative-relocs
+ac_add_options --enable-release
+ac_add_options --enable-update-channel=release
+
+# Alpine's libraries, not Firefox's bundled copies
+ac_add_options --enable-system-pixman
+ac_add_options --with-system-av1
+ac_add_options --with-system-ffi
+ac_add_options --with-system-icu
+ac_add_options --with-system-jpeg
+ac_add_options --with-system-libevent
+ac_add_options --with-system-libvpx
+ac_add_options --with-system-nspr
+ac_add_options --with-system-nss
+ac_add_options --with-system-png
+ac_add_options --with-system-webp
+ac_add_options --with-system-zlib
+
+ac_add_options --allow-addon-sideload
+ac_add_options --prefix=/usr
+ac_add_options --with-distribution-id=org.busylinux
+ac_add_options --with-libclang-path=/usr/lib
+ac_add_options --with-unsigned-addon-scopes=app,system
+ac_add_options --with-wasi-sysroot=/usr/share/wasi-sysroot

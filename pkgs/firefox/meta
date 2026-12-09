@@ -1,0 +1,18 @@
+version=162.0
+# Above Alpine's firefox-162.0-r*, so apk prefers this build.
+release=100
+desc="Firefox for Wayland only, without WebRTC, DRM, telemetry or Wi-Fi scanning, with syspref.js built in"
+url=https://www.firefox.com/
+license="GPL-3.0-only AND LGPL-2.1-only AND LGPL-3.0-only AND MPL-2.0"
+# Loaded with dlopen, so not found from NEEDED: video decoding, OpenGL, the GPU probe.
+depends="ffmpeg-libavcodec so:libEGL.so.1 so:libGL.so.1 pciutils-libs"
+makedepends="alsa-lib-dev aom-dev automake bsd-compat-headers cargo cbindgen
+             clang23 clang23-libclang compiler-rt dav1d-dev dbus-dev gettext gtk+3.0-dev
+             icu-dev libevent-dev libffi-dev libjpeg-turbo-dev libnotify-dev libogg-dev
+             libtheora-dev libtool libvorbis-dev libvpx-dev libwebp-dev
+             lld23 llvm llvm23-dev m4 make mesa-dev mimalloc2-insecure nasm nodejs
+             nspr-dev nss-dev patch pciutils pulseaudio-dev py3-mozshellutil python3 sed
+             wasi-compiler-rt~23 wasi-sdk zip"
+# Hours to build: only on the machine, and only when named
+# (update.sh firefox). The image build and update.sh --all skip it.
+options="manual"

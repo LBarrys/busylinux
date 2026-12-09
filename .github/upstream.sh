@@ -73,6 +73,10 @@ for f in pkgs/*/sources; do
                 cur=$(echo "$src" | cut -d/ -f6)
                 report "$r" "plasma ($(echo "${src##*/}" | sed 's/-[0-9].*//'))" "$cur" \
                     "$(listing https://download.kde.org/stable/plasma/ 'href="' '/"' | release | newest)" ;;
+            https://ftp.mozilla.org/pub/firefox/releases/*)
+                cur=$(echo "$src" | cut -d/ -f7)
+                report "$r" firefox "$cur" "$(fetch https://product-details.mozilla.org/1.0/firefox_versions.json |
+                    sed -n 's/.*"LATEST_FIREFOX_VERSION": *"\([^"]*\)".*/\1/p')" ;;
             https://ftp.gnu.org/gnu/unifont/*)
                 cur=$(echo "$src" | cut -d/ -f6) cur=${cur#unifont-}
                 report "$r" unifont "$cur" "$(listing https://ftp.gnu.org/gnu/unifont/ 'unifont-' '/' | release | newest)" ;;

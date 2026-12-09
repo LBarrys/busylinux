@@ -28,7 +28,7 @@ doas apk update
 ## This repository's packages
 
 `linux-busylinux`, `busylinux-init`, `libudev-zero`, `nftables`, `dwl`,
-`gammastep`, `pipemixer`, `cclip`, `busylinux-fonts`, `busylinux-themes`, `busybox-runit`, `claude-code` and `lbsutils` come from `pkgs/`. They are
+`gammastep`, `pipemixer`, `cclip`, `busylinux-fonts`, `busylinux-themes`, `busybox-runit`, `claude-code`, `lbsutils` and `firefox` come from `pkgs/`. They are
 **pinned**: `/etc/apk/world` names them as `NAME@busylinux`, and the
 `@busylinux` repository is the local one at `/var/lib/busylinux/repo`. So
 `apk upgrade` never swaps them for Alpine's builds of the same name. Some
@@ -40,7 +40,8 @@ To update them, pull this repository and rebuild them on the machine:
 git pull
 tools/update.sh                        # lists the recipes: version in pkgs/, version installed
 doas tools/update.sh linux-busylinux   # one, e.g. the kernel
-doas tools/update.sh --all             # all of them
+doas tools/update.sh --all             # all of them but firefox
+doas tools/update.sh firefox           # Firefox, which takes about an hour
 ```
 
 `update.sh` asks before it builds (`--yes` skips that). Then it:
@@ -53,7 +54,8 @@ doas tools/update.sh --all             # all of them
 2. Signs the packages with `/root/keys/local.rsa`, made on first use, whose
    public half goes into `/etc/apk/keys`.
 3. Adds them to `/var/lib/busylinux/repo` and installs them with `apk`. With
-   `--all`, recipes you never installed are built but not installed.
+   `--all`, recipes you never installed are built but not installed. `--all`
+   leaves out `firefox` (`options="manual"`): name it to build it.
 4. Lists any `.apk-new` files (below).
 
 When the recipe's version is the one installed, the new package gets the

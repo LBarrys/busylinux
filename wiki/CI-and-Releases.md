@@ -94,7 +94,8 @@ Every Wednesday, `.github/upstream.sh` compares each source in
 - **git sources and GitHub, Codeberg and netfilter.org downloads**: the
   release tags (digits and dots, no `-rc`, `-dev` or `-beta`);
 - **npm**: the registry's `latest`;
-- **BusyBox, KDE Plasma and Unifont**: their download directories.
+- **BusyBox, KDE Plasma and Unifont**: their download directories;
+- **Firefox**: Mozilla's `product-details` version list.
 
 The kernel is left to `kernel.yml`. The workflow keeps **one issue**, "Newer
 upstream releases for pkgs/", listing each recipe with `current -> latest`,

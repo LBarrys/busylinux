@@ -1,0 +1,74 @@
+#!/bin/sh -e
+# Firefox from Alpine's community/firefox APKBUILD, built once (no PGO or
+# LTO, about half the time) and without WebRTC or EME. $1 is the install root.
+app=/usr/lib/firefox
+branding=browser/branding/official
+
+for p in patches/*.patch; do patch -p1 < "$p"; done
+cp stab.h toolkit/crashreporter/google-breakpad/src/
+
+# Cargo checks vendored crates against .cargo-checksum.json; the patches change some.
+for c in rustix libc cc zeitstempel wgpu-hal alsa; do
+    sed -i 's/\("files":{\)[^}]*/\1/' "third_party/rust/$c/.cargo-checksum.json"
+done
+
+# Firefox's built-in defaults: busylinux.js, then syspref.js, whose lines win.
+# firefox.js goes through Firefox's preprocessor: '#' starts a directive, '@' a substitution.
+if grep -n '^#\|@' busylinux.js syspref.js; then
+    echo "these lines would break Firefox's preprocessor" >&2
+    exit 1
+fi
+for f in busylinux.js syspref.js; do
+    printf '\n// ---- %s ----\n' "$f"
+    cat "$f"
+done >> browser/app/profile/firefox.js
+
+host=$(clang-23 -dumpmachine)
+export CC=clang-23 CXX=clang++-23 RUST_TARGET="$host"
+export CFLAGS="-O2 -g0"
+export CXXFLAGS="-O2 -g0 -Wno-deprecated-builtins -Wno-deprecated-declarations"
+export LDFLAGS="-Wl,--as-needed,-O1,--sort-common -Wl,-rpath,$app"
+export SHELL=/bin/sh BUILD_OFFICIAL=1 MOZILLA_OFFICIAL=1 USE_SHORT_LIBNAME=1
+export MACH_BUILD_PYTHON_NATIVE_PACKAGE_SOURCE=system MOZ_APP_REMOTINGNAME=firefox
+export MOZBUILD_STATE_PATH="$PWD/.mozbuild" MOZ_NOSPAM=1
+unset RUSTFLAGS CARGO_PROFILE_RELEASE_OPT_LEVEL CARGO_PROFILE_RELEASE_LTO
+# Many files open at once while linking; BusyBox's sh has ulimit -n.
+# shellcheck disable=SC3045
+ulimit -n 4096
+# With musl's allocator clang runs out of memory on the largest units, as Alpine found.
+export LD_PRELOAD=/usr/lib/libmimalloc-insecure.so.2
+
+{
+    cat mozconfig
+    echo "ac_add_options --enable-optimize=\"$CFLAGS\""
+    echo "ac_add_options --host=$host --target=$host"
+    echo "mk_add_options MOZ_OBJDIR=$PWD/obj"
+} > mozconfig.busylinux
+export MOZCONFIG="$PWD/mozconfig.busylinux"
+
+./mach build
+DESTDIR="$1" ./mach install
+unset LD_PRELOAD
+
+# One launcher script, not mach's link and duplicate binary (Mozilla bug 658850).
+rm -f "$1/usr/bin/firefox" "$1$app/firefox-bin"
+mkdir -p "$1/usr/bin"
+cat >"$1/usr/bin/firefox" <<EOF
+#!/bin/sh
+exec $app/firefox "\$@"
+EOF
+chmod 755 "$1/usr/bin/firefox"
+ln -s /usr/bin/firefox "$1$app/firefox-bin"
+
+for png in "$branding"/default*.png; do
+    size=${png##*/default} size=${size%.png}
+    mkdir -p "$1/usr/share/icons/hicolor/${size}x$size/apps"
+    ln -s "$app/browser/chrome/icons/default/default$size.png" \
+        "$1/usr/share/icons/hicolor/${size}x$size/apps/firefox.png"
+done
+mkdir -p "$1$app/browser/chrome/icons/default" "$1/usr/share/icons/hicolor/scalable/apps" \
+    "$1/usr/share/applications" "$1$app/distribution"
+cp "$branding"/default*.png "$1$app/browser/chrome/icons/default/"
+cp "$branding/content/about-logo.svg" "$1/usr/share/icons/hicolor/scalable/apps/firefox.svg"
+cp firefox.desktop "$1/usr/share/applications/"
+cp distribution.ini policies.json "$1$app/distribution/"

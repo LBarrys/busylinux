@@ -25,7 +25,7 @@ doas apk add linux-firmware-amdgpu libudev-zero@busylinux \
 | `pipewire*`, `wireplumber` | sound, with ALSA, PulseAudio and JACK programs too |
 | `dwl` and the other `@busylinux` packages | built from this repository (below) |
 | `wlr-randr` | monitor modes and layout (see [dwl](#dwl)) |
-| `xdg-desktop-portal*` | file pickers (`-gtk`) and screen sharing (`-wlr`) for Firefox |
+| `xdg-desktop-portal*` | file pickers (`-gtk`) for Firefox, and screen sharing (`-wlr`) for programs that have it; [Firefox](#firefox) is built without WebRTC |
 | `!dbus-daemon-launch-helper`, `!xdg-document-portal` | keep two setuid helpers out (below) |
 | `busylinux-fonts` | the fonts and their fontconfig setup (see [Fonts](#fonts)) |
 | `busylinux-themes` | the GTK theme, icons and cursors (see [Themes](#themes)) |
@@ -91,7 +91,7 @@ The configuration is `pkgs/dwl/files/config.h`. Change it, then
 |---|---|
 | Super+T | terminal (`footclient`; start `foot --server` in autostart) |
 | Super+Space | launcher (fuzzel) |
-| Super+B | Firefox |
+| Super+B | Firefox (see [Firefox](#firefox)) |
 | Super+M | `file-manager` in a terminal (from `lbsutils`) |
 | Super+V | clipboard history (cclip, picked with fuzzel) |
 | Super+R | restart the bar's status text |
@@ -146,6 +146,43 @@ programs just work.
   layer-shell and data-control support, all of which dwl has.
 - **cclip**: clipboard history, kept in SQLite. `cclipd` watches the clipboard;
   `cclip list`, `cclip copy ID`.
+
+## Firefox
+
+`pkgs/firefox` is Alpine's Firefox recipe, built differently:
+
+- **Left out**: WebRTC (video and voice calls, screen sharing: Discord and
+  WhatsApp calls do not work), DRM (EME: Netflix, Spotify and other protected
+  video do not play), the telemetry upload code, Wi-Fi scanning, the updater,
+  the crash reporter and background tasks. X11 too: it is a Wayland-only
+  build, so it never falls back to Xwayland.
+- **Built once**: Alpine builds it twice with profile-guided optimisation and
+  cross-language LTO. Once is about half the time, for somewhat slower pages.
+- **Settings built in**: `files/syspref.js` is added to Firefox's own defaults
+  (inside `omni.ja`), so its `locked` prefs cannot be changed from
+  `about:config`. `files/policies.json` is installed to
+  `/usr/lib/firefox/distribution/`. `files/busylinux.js` comes first, with
+  Alpine's defaults (locale from `LANG`, system dictionaries).
+
+It is the one recipe that is not built with the image or by
+`update.sh --all` (`options="manual"`): it takes about an hour on this
+machine and 30 GB or so in `/var/tmp`. Build and install it by name, in place
+of Alpine's `firefox-esr`:
+
+```sh
+doas tools/update.sh firefox
+doas apk del firefox-esr
+```
+
+Super+B starts `firefox`. The profile stays where it was. To change a setting
+or policy, edit the file in `pkgs/firefox/files/` and run
+`doas tools/update.sh firefox` again. A line in `syspref.js` that starts with
+`#` or holds an `@` fails the build: Firefox's preprocessor reads that file.
+
+The weekly [upstream check](CI-and-Releases.md#upstream-githubworkflowsupstreamyml)
+lists new Firefox releases. Firefox now releases every two weeks; Alpine's
+`community/firefox` has the patches for each, and `files/patches/` keeps the
+ones this machine needs (not LoongArch, PowerPC, phone layouts or Widevine).
 
 ## Devices
 

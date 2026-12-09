@@ -1,0 +1,14 @@
+BufferSurface.cpp calls GdkIsWaylandDisplay() without including
+WidgetUtilsGtk.h, which declares it. Other builds get the header
+through code a Wayland-only (cairo-gtk3-wayland-only) build leaves out.
+
+--- a/widget/gtk/BufferSurface.cpp	2026-12-09 18:34:12.477725385 +0000
++++ b/widget/gtk/BufferSurface.cpp	2026-12-09 18:34:12.480628381 +0000
+@@ -18,6 +18,7 @@
+ #include "GLContextProvider.h"
+ #include "ScopedGLHelpers.h"
+ #include "mozilla/widget/DMABufDevice.h"
++#include "WidgetUtilsGtk.h"
+ 
+ using namespace mozilla;
+ using namespace mozilla::widget;

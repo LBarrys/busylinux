@@ -1,0 +1,30 @@
+Leave out libmozinference.so (llama.cpp and other local AI inference), which
+Firefox loads only when an on-device AI feature runs; the prefs turn those
+off. Without the library Firefox logs "Failed to load llama library" and
+the feature stays off.
+
+diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
+index 65faf47..af2d67e 100644
+--- a/browser/installer/package-manifest.in
++++ b/browser/installer/package-manifest.in
+@@ -178,7 +178,6 @@
+ @BINPATH@/@DLL_PREFIX@gkcodecs@DLL_SUFFIX@
+ @BINPATH@/@DLL_PREFIX@mozavutil@DLL_SUFFIX@
+ @BINPATH@/@DLL_PREFIX@mozavcodec@DLL_SUFFIX@
+-@BINPATH@/@DLL_PREFIX@mozinference@DLL_SUFFIX@
+ 
+ ; [Components]
+ #ifdef ACCESSIBILITY
+diff --git a/config/external/moz.build b/config/external/moz.build
+index 9613533..7d81a67 100644
+--- a/config/external/moz.build
++++ b/config/external/moz.build
+@@ -11,7 +11,7 @@ DIRS += [
+     "sqlite",
+ ]
+ 
+-if CONFIG["MOZ_WIDGET_TOOLKIT"] != "android":
++if CONFIG["MOZ_WIDGET_TOOLKIT"] not in ("android", "gtk"):
+     DIRS += ["mozinference"]
+ 
+ if CONFIG["MOZ_USING_WASM_SANDBOXING"]:

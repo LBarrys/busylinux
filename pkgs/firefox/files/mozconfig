@@ -21,6 +21,8 @@ ac_add_options --disable-eme
 ac_add_options --disable-necko-wifi
 # Telemetry upload, compiled out (official builds have it on by default)
 ac_add_options MOZ_TELEMETRY_REPORTING=
+# No local AI models (ONNX); patches/no-mozinference.patch drops llama.cpp too
+ac_add_options --without-onnx-runtime
 
 # Kept
 ac_add_options --enable-alsa
@@ -29,6 +31,9 @@ ac_add_options --enable-dbus
 # Wayland only: no X11 code, so it does not run under Xwayland
 ac_add_options --enable-default-toolkit=cairo-gtk3-wayland-only
 ac_add_options --enable-hardening
+ac_add_options --enable-stl-hardening
+ac_add_options --enable-rust-simd
+ac_add_options RUSTC_OPT_LEVEL=3
 ac_add_options --enable-linker=lld
 ac_add_options --enable-official-branding
 ac_add_options --enable-packed-relative-relocs

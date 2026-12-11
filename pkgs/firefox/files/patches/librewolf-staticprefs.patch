@@ -1,0 +1,46 @@
+From LibreWolf (codeberg.org/librewolf/source, patches/lw-staticprefs.patch, for Firefox 162.0), MPL-2.0.
+
+Add our own librewolf category to the static prefs file
+---
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index 8a27d6eecb..681b6eaa26 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -12480,6 +12480,25 @@
+   value: true
+   mirror: always
+ 
++#---------------------------------------------------------------------------
++# Prefs starting with "librewolf."
++#---------------------------------------------------------------------------
++
++- name: librewolf.jit.enabled-by-default
++  type: bool
++  value: true
++  mirror: always
++
++- name: librewolf.webgl.prompt
++  type: RelaxedAtomicBool
++  value: true
++  mirror: always
++
++- name: librewolf.webgl.prompt.hide
++  type: RelaxedAtomicBool
++  value: true
++  mirror: always
++
+ #---------------------------------------------------------------------------
+ # Prefs starting with "logging."
+ #---------------------------------------------------------------------------
+diff --git a/modules/libpref/moz.build b/modules/libpref/moz.build
+index 208fb28620..1c8949513f 100644
+--- a/modules/libpref/moz.build
++++ b/modules/libpref/moz.build
+@@ -56,6 +56,7 @@ pref_groups = [
+     "javascript",
+     "layers",
+     "layout",
++    "librewolf",
+     "logging",
+     "mathml",
+     "media",

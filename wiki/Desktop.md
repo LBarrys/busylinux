@@ -163,6 +163,30 @@ programs just work.
   `about:config`. `files/policies.json` is installed to
   `/usr/lib/firefox/distribution/`. `files/busylinux.js` comes first, with
   Alpine's defaults (locale from `LANG`, system dictionaries).
+- **Built for this CPU**: `-O3 -march=znver4` for C and C++, Rust at
+  `opt-level=3` with `target-cpu=znver4` and Firefox's Rust SIMD code. The
+  package only runs on Zen 4 (the 7800X3D); on another CPU it crashes with an
+  illegal instruction.
+- **Hardened**: the C++ library's bounds checks (`--enable-stl-hardening`),
+  stack variables zeroed (`-ftrivial-auto-var-init=zero`) and signed overflow
+  that wraps (`-fwrapv`), as LibreWolf builds.
+- **No local AI**: neither the ONNX runtime nor the llama.cpp library
+  (`libmozinference.so`) is built (`patches/no-mozinference.patch`), and
+  LibreWolf's patch removes the OpenAI backend.
+- **From LibreWolf** (`files/patches/librewolf-*.patch`, `files/librewolf/`):
+  - per-site permissions for JIT, WebGL and canvas, in the address bar's site
+    panel and in Settings, Privacy & Security, Permissions. JIT stays on
+    unless turned off for a site; a site asks before using WebGL; a site
+    asks before reading canvas images (`privacy.resistFingerprinting` in
+    `syspref.js`), and the answer can now be changed there. The DRM permission comes
+    with them but does nothing, since EME is not built;
+  - the remote-settings blocker: Firefox only downloads the collections in
+    `librewolf.services.settings.allowedCollections` (in `busylinux.js`,
+    LibreWolf's list: certificate revocations, blocklists, tracking
+    protection, translations and the like);
+  - no `pingsender`, and data reporting compiled out.
+- **No downloaded plugins**: `media.gmp-provider.enabled` is off, so neither
+  Widevine nor Cisco's OpenH264 is fetched.
 
 It is the one recipe that is not built with the image or by
 `update.sh --all` (`options="manual"`): it takes about an hour on this
@@ -183,6 +207,9 @@ The weekly [upstream check](CI-and-Releases.md#upstream-githubworkflowsupstreamy
 lists new Firefox releases. Firefox now releases every two weeks; Alpine's
 `community/firefox` has the patches for each, and `files/patches/` keeps the
 ones this machine needs (not LoongArch, PowerPC, phone layouts or Widevine).
+The `librewolf-*` patches come from
+[LibreWolf's source](https://codeberg.org/librewolf/source), for the same
+Firefox version; a new Firefox may need LibreWolf's updated copies.
 
 ## Devices
 

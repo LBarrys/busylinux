@@ -170,9 +170,10 @@ programs just work.
 - **Hardened**: the C++ library's bounds checks (`--enable-stl-hardening`),
   stack variables zeroed (`-ftrivial-auto-var-init=zero`) and signed overflow
   that wraps (`-fwrapv`), as LibreWolf builds.
-- **No local AI**: neither the ONNX runtime nor the llama.cpp library
-  (`libmozinference.so`) is built (`patches/no-mozinference.patch`), and
-  LibreWolf's patch removes the OpenAI backend.
+- **Less AI**: no ONNX runtime, and LibreWolf's patch removes the OpenAI
+  backend. `libmozinference.so` (llama.cpp) is still built, since speech
+  recognition is built on it, but it is only loaded when a local AI feature
+  runs, and `syspref.js` turns those off (`browser.ml.enable`).
 - **From LibreWolf** (`files/patches/librewolf-*.patch`, `files/librewolf/`):
   - per-site permissions for JIT, WebGL and canvas, in the address bar's site
     panel and in Settings, Privacy & Security, Permissions. JIT stays on

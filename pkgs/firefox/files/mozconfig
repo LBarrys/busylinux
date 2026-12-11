@@ -21,7 +21,7 @@ ac_add_options --disable-eme
 ac_add_options --disable-necko-wifi
 # Telemetry upload, compiled out (official builds have it on by default)
 ac_add_options MOZ_TELEMETRY_REPORTING=
-# No local AI models (ONNX); patches/no-mozinference.patch drops llama.cpp too
+# No ONNX runtime for local AI models (syspref.js turns the AI features off)
 ac_add_options --without-onnx-runtime
 
 # Kept

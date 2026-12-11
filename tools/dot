@@ -122,7 +122,7 @@ case $1 in
     on)     on "${2:-}" ;;
     off)    off ;;
     status) if [ -d "$SV" ] && grep -q '^nameserver 127\.0\.0\.1$' /etc/resolv.conf; then
-                printf 'on: %s; ' "$(sed -n 's/.*#//p' "$CONF" | sort -u | tr '\n' ' ')"
+                printf 'on: %s; ' "$(sed -n 's/^ *forward-addr: .*#//p' "$CONF" | sort -u | xargs)"
                 if answers; then echo "unbound answers"; else echo "unbound does not answer"; fi
             else
                 echo "off: DNS goes to $(sed -n 's/^nameserver //p' /etc/resolv.conf | tr '\n' ' ')"

@@ -156,8 +156,11 @@ programs just work.
   video do not play), the telemetry upload code, Wi-Fi scanning, the updater,
   the crash reporter and background tasks. X11 too: it is a Wayland-only
   build, so it never falls back to Xwayland.
-- **Built once**: Alpine builds it twice with profile-guided optimisation and
-  cross-language LTO. Once is about half the time, for somewhat slower pages.
+- **Built once, with ThinLTO**: Alpine builds it twice with profile-guided
+  optimisation (PGO). Here it is built once, with ThinLTO across the C++ and
+  Rust code (`--enable-lto=cross`): about half the time, for somewhat slower
+  pages than PGO would give. The PGO profiling run would have to start this
+  Zen 4-only Firefox under Wayland, on this machine.
 - **Settings built in**: `files/syspref.js` is added to Firefox's own defaults
   (inside `omni.ja`), so its `locked` prefs cannot be changed from
   `about:config`. `files/policies.json` is installed to
@@ -186,6 +189,15 @@ programs just work.
     LibreWolf's list: certificate revocations, blocklists, tracking
     protection, translations and the like);
   - no `pingsender`, and data reporting compiled out.
+- **On Wayland**: file dialogs go through `xdg-desktop-portal-gtk`
+  (`widget.use-xdg-desktop-portal.file-picker`); Firefox only does that in
+  Flatpak by default. The rest is already Firefox's default with dwl:
+  fractional scaling, vsync from the compositor's frame callbacks, WebRender's
+  native compositor on subsurfaces, DMA-BUF for WebGL and video, VA-API
+  video decoding on the GPU, idle inhibit while a video plays, kinetic
+  scrolling and hiding the pointer while typing. `about:support`, Media,
+  Codec Support, shows which codecs the GPU decodes. HDR needs the
+  compositor's color management, which dwl 0.9 does not have.
 - **No downloaded plugins**: `media.gmp-provider.enabled` is off, so neither
   Widevine nor Cisco's OpenH264 is fetched.
 

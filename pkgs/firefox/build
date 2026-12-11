@@ -1,6 +1,6 @@
 #!/bin/sh -e
-# Firefox from Alpine's community/firefox APKBUILD, built once (no PGO or
-# LTO, about half the time) and without WebRTC or EME, for this machine's
+# Firefox from Alpine's community/firefox APKBUILD, built once (ThinLTO but
+# no PGO, about half the time) and without WebRTC or EME, for this machine's
 # Zen 4 CPU only, with LibreWolf's patches listed in the wiki. $1 is the install root.
 app=/usr/lib/firefox
 branding=browser/branding/official
@@ -39,7 +39,8 @@ export CC=clang-23 CXX=clang++-23 RUST_TARGET="$host"
 # For the 7800X3D only. Zeroed stack variables and wrapping signed overflow, as LibreWolf.
 export CFLAGS="-O3 -g0 -march=znver4 -ftrivial-auto-var-init=zero -fwrapv"
 export CXXFLAGS="$CFLAGS -Wno-deprecated-builtins -Wno-deprecated-declarations"
-export LDFLAGS="-Wl,--as-needed,-O1,--sort-common -Wl,-rpath,$app"
+# ThinLTO compiles the code again at link time, at -O3 too.
+export LDFLAGS="-Wl,--as-needed,-O1,--sort-common,--lto-O3 -Wl,-rpath,$app"
 export SHELL=/bin/sh BUILD_OFFICIAL=1 MOZILLA_OFFICIAL=1 USE_SHORT_LIBNAME=1
 export MACH_BUILD_PYTHON_NATIVE_PACKAGE_SOURCE=system MOZ_APP_REMOTINGNAME=firefox
 export MOZBUILD_STATE_PATH="$PWD/.mozbuild" MOZ_NOSPAM=1

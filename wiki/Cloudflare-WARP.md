@@ -61,12 +61,20 @@ installed for that run alone.
    the tunnel. Two halves are more specific than the default route, so they
    win, and the default route stays as it is. When `udhcpc` renews the lease and
    replaces the default route, the tunnel is untouched.
-4. Saves `/etc/resolv.conf`, points it at Cloudflare's resolvers, and makes it
+4. Waits for Cloudflare to answer (a WireGuard handshake), up to 7 seconds on
+   each WARP port: the one that answered last time (`/etc/wireguard/wgcf.port`),
+   the profile's, then 2408, 500, 1701 and 4500 (`WARP_PORTS`). Some networks
+   block or drop 2408. If no port answers, it takes the tunnel down again and
+   says so, rather than leave every page loading forever.
+5. Saves `/etc/resolv.conf`, points it at Cloudflare's resolvers, and makes it
    immutable (`chattr +i`), so a DHCP renewal cannot put your ISP's DNS back.
 
 `warp off` reverses all of it and restores `resolv.conf`, also after a reboot
 left WARP's DNS locked in place (`doctor` warns then). `warp status` shows
-`wg show wgcf`.
+`wg show wgcf`, with a warning when there has been no handshake: then nothing
+goes through, and `warp off`, `warp on` tries the ports again. When no port
+answers at all, the account may be gone on Cloudflare's side:
+`doas tools/warp-setup` registers a new one.
 
 ## Limits
 

@@ -11,6 +11,8 @@ usage() {
 tools/warp-setup makes /etc/wireguard/wgcf-profile.conf and installs this as
 /usr/sbin/warp. The tunnel's addresses come from that profile; a stripped
 /etc/wireguard/wgcf.conf also works, with WG_ADDR (172.16.0.2/32).
+warp on waits for Cloudflare to answer, trying the WARP ports in turn
+(WARP_PORTS, "2408 500 1701 4500"), and remembers the one that answered.
 Not a kill switch: if the tunnel drops, traffic goes out directly.
 EOT
 }
@@ -20,12 +22,47 @@ PROFILE=/etc/wireguard/wgcf-profile.conf
 # Or a config already stripped for wg, with the address given apart.
 CONF=/etc/wireguard/wgcf.conf WG_ADDR=${WG_ADDR:-172.16.0.2/32}
 MTU=1280
+# Ports Cloudflare's WARP endpoints listen on; some networks block 2408.
+WARP_PORTS=${WARP_PORTS:-2408 500 1701 4500}
+PORTFILE=/etc/wireguard/wgcf.port
+WAIT=7   # WireGuard sends a handshake every 5 s until one is answered
 die() { printf 'warp: %s\n' "$*" >&2; exit 1; }
 
 # The peer's address, from the running interface.
 endpoint() {
     wg show "$IFACE" endpoints 2>/dev/null |
         awk '{ print $2 }' | sed -E 's/^\[?([^]]+)\]?:[0-9]+$/\1/'
+}
+
+# Seconds since the epoch of the last handshake with the peer, 0 for none.
+handshake() {
+    wg show "$IFACE" latest-handshakes 2>/dev/null | awk '{ t = $2 } END { print t + 0 }'
+}
+
+# Waits for a handshake on each port in turn, from the one that answered last.
+connect() {
+    peer=$(wg show "$IFACE" peers)
+    first=$(wg show "$IFACE" endpoints | awk '{ print $2 }' | sed 's/.*://')
+    ports="$(cat "$PORTFILE" 2>/dev/null || :) $first $WARP_PORTS"
+    case $ep in *:*) host="[$ep]" ;; *) host=$ep ;; esac
+    tried=''
+    for port in $ports; do
+        case " $tried " in *" $port "*) continue ;; esac
+        [ -z "$tried" ] || echo "warp: no answer on port ${tried##* }, trying $port" >&2
+        tried="$tried $port"
+        wg set "$IFACE" peer "$peer" endpoint "$host:$port"
+        end=$(($(date +%s) + WAIT))
+        while [ "$(date +%s)" -lt "$end" ]; do
+            # Traffic into the tunnel is what makes WireGuard start a handshake.
+            ping -c 1 -W 1 1.1.1.1 > /dev/null 2>&1 || :
+            if [ "$(handshake)" -gt 0 ]; then
+                [ "$port" = "$first" ] && rm -f "$PORTFILE" || echo "$port" > "$PORTFILE"
+                return 0
+            fi
+            sleep 1
+        done
+    done
+    return 1
 }
 
 on() {
@@ -85,6 +122,13 @@ on() {
         ip -6 route add 8000::/1 dev "$IFACE"
     fi
 
+    # Without an answer every page would hang: take it down again.
+    if ! connect; then
+        ip link del "$IFACE"
+        ip "$fam" route del "$ep/$bits" 2>/dev/null || :
+        die "Cloudflare did not answer on ports$tried; the network may block WARP, or the account is gone (tools/warp-setup makes a new one)"
+    fi
+
     # Cloudflare's DNS, locked so a DHCP renewal cannot replace it.
     [ -f /etc/resolv.conf.pre-warp ] || cp /etc/resolv.conf /etc/resolv.conf.pre-warp
     chattr -i /etc/resolv.conf 2>/dev/null || :
@@ -93,7 +137,7 @@ on() {
     chattr +i /etc/resolv.conf 2>/dev/null ||
         echo "warp: note: /etc/resolv.conf is not locked; a DHCP renewal will replace it" >&2
 
-    echo "WARP is up via $dev (peer $ep)."
+    echo "WARP is up via $dev (peer $ep, port $port)."
 }
 
 off() {
@@ -125,6 +169,9 @@ case ${1:-} in
     on|off) [ "$(id -u)" = 0 ] || exec doas env WG_ADDR="$WG_ADDR" "$0" "$@"; "$1" ;;
     status) ip link show "$IFACE" > /dev/null 2>&1 || { echo "WARP is not up."; exit 0; }
             [ "$(id -u)" = 0 ] || exec doas "$0" "$@"
-            wg show "$IFACE" ;;
+            wg show "$IFACE"
+            if [ "$(handshake)" -eq 0 ]; then
+                echo "No handshake: Cloudflare is not answering, so nothing goes through. warp off, then warp on."
+            fi ;;
     *)      usage ;;
 esac

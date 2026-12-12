@@ -49,11 +49,19 @@ on() {
     fi
     rm -f "$conf"
 
-    v6='' addrs=$(sed -n 's/^Address *= *//p' "$PROFILE" | tr ',' ' ')
+    # With IPv6 off for new interfaces (Troubleshooting's 30-no-ipv6.conf),
+    # the kernel refuses an IPv6 address: the tunnel is IPv4 only then.
+    v6='' no6=''
+    [ "$(cat "/proc/sys/net/ipv6/conf/$IFACE/disable_ipv6" 2>/dev/null)" = 0 ] || no6=1
+    addrs=$(sed -n 's/^Address *= *//p' "$PROFILE" | tr ',' ' ')
     for a in ${addrs:-$WG_ADDR}; do
-        case $a in *:*) v6=1; ip -6 address add "$a" dev "$IFACE" ;;
-                   *)   ip -4 address add "$a" dev "$IFACE" ;; esac
+        case $a in
+            *:*) if [ -n "$no6" ]; then continue; fi
+                 v6=1; ip -6 address add "$a" dev "$IFACE" ;;
+            *)   ip -4 address add "$a" dev "$IFACE" ;;
+        esac
     done
+    if [ -n "$no6" ]; then echo "warp: IPv6 is disabled, so the tunnel carries IPv4 only" >&2; fi
     ip link set dev "$IFACE" mtu "$MTU" up
 
     ep=$(endpoint)

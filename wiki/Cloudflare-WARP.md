@@ -52,7 +52,9 @@ installed for that run alone.
 
 1. Creates a WireGuard interface `wgcf` from the profile, with MTU 1280
    (safe on any path, including PPPoE and mobile), and adds the profile's
-   IPv4 and IPv6 addresses.
+   IPv4 and IPv6 addresses. With IPv6 disabled for new interfaces (the
+   `30-no-ipv6.conf` workaround in [Troubleshooting](Troubleshooting.md)),
+   it adds only the IPv4 one and says so.
 2. Routes the WARP endpoint itself through your current default gateway, so
    the tunnel's own packets do not loop into the tunnel.
 3. Routes `0.0.0.0/1` and `128.0.0.0/1` (and `::/1`, `8000::/1` for IPv6) into

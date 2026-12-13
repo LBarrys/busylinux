@@ -1,7 +1,7 @@
 # Desktop
 
-A Wayland desktop on dwl (or [reel](#reel), its scrolling fork), with
-PipeWire for sound and seatd for seat access.
+A Wayland desktop on dwl, with scrolling columns, PipeWire for sound and
+seatd for seat access.
 No systemd, elogind, logind, polkit or udev.
 
 ## Install
@@ -10,7 +10,7 @@ No systemd, elogind, logind, polkit or udev.
 doas apk add linux-firmware-amdgpu libudev-zero@busylinux \
     mesa-dri-gallium mesa-va-gallium mesa-vulkan-ati vulkan-loader \
     dbus seatd pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber \
-    dwl@busylinux reel@busylinux gammastep@busylinux pipemixer@busylinux cclip@busylinux foot \
+    dwl@busylinux gammastep@busylinux pipemixer@busylinux cclip@busylinux foot \
     lbsutils@busylinux wlr-randr \
     xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr \
     busylinux-fonts@busylinux busylinux-themes@busylinux \
@@ -24,7 +24,7 @@ doas apk add linux-firmware-amdgpu libudev-zero@busylinux \
 | `mesa-*`, `vulkan-loader` | OpenGL, VA-API video decoding, RADV Vulkan |
 | `dbus`, `seatd` | the system bus and seat access; their services start by themselves within a minute |
 | `pipewire*`, `wireplumber` | sound, with ALSA, PulseAudio and JACK programs too |
-| `dwl`, `reel` and the other `@busylinux` packages | built from this repository (below) |
+| `dwl` and the other `@busylinux` packages | built from this repository (below) |
 | `wlr-randr` | monitor modes and layout (see [dwl](#dwl)) |
 | `xdg-desktop-portal*` | file pickers (`-gtk`) for Firefox, and screen sharing (`-wlr`) for programs that have it; [Firefox](#firefox) is built without WebRTC |
 | `!dbus-daemon-launch-helper`, `!xdg-document-portal` | keep two setuid helpers out (below) |
@@ -82,19 +82,31 @@ logins allow it (`/etc/inittab`).
 | `alwayscenter` | floating windows open centred |
 | `monrule-tags` | a monitor rule sets the tag each monitor starts on |
 | `keybindings-first-layout` | bindings always use the first layout (US), so Super+T still works while Arabic is active |
-| `scroller` | [reel](#reel)'s scrolling columns, made from its source: the only layout |
+| `scroller` | scrolling columns, the only layout (below) |
 
-With `scroller`, dwl lays windows out as reel does (see [reel](#reel)):
-columns on a strip, a lone window filling the monitor, and the arrows
-crossing to the next monitor at the strip's end. Its gaps differ: 5 px
-between columns and above the bar, none at the left, top and right
-edges (`gappx_left`, `gappx_top`, `gappx_right`, `gappx_bottom`,
-`gappx_in` in `config.h`). `scroller.patch` is generated from
-`pkgs/reel/files/reel.c`, so a change to reel's layout is made there and
-the patch made again from it.
+`scroller` gives dwl one layout, a strip of columns, as in niri or
+Hyprland's scrolling layout: each tiled window is a column as tall as the
+monitor, and the monitor shows part of the strip. New windows open right of
+the focused column, half the monitor wide; a window alone on its strip fills
+the monitor. Focusing a column that is not fully on screen, from the
+keyboard or with a click, scrolls the strip to it; focus that follows the
+mouse does not. Columns partly off a monitor are cut at its edge, so they
+never show on the monitor next to it. Each monitor and tag has its own
+strip; floating and fullscreen windows are not columns. The bar shows the
+focused column's place on the strip, like `2/5`.
 
 The configuration is `pkgs/dwl/files/config.h`. Change it, then
-`doas tools/update.sh dwl`, and restart dwl.
+`doas tools/update.sh dwl`, and restart dwl. Its layout settings:
+
+| Setting | |
+|---|---|
+| `gappx_in` | the gap between columns (5 px) |
+| `gappx_left`, `gappx_top`, `gappx_right`, `gappx_bottom` | the gaps at each edge of the monitor: 0, but 5 px above the bar |
+| `borderpx` | border width (5 px) |
+| `colors` | bar and border colours: gruvbox, the focused window's border green |
+| `colwidth` | the width of new columns (0.5 of the monitor) |
+| `colwidths` | the widths Super+W cycles through (1/3, 1/2, 2/3, full) |
+| `centerfocused` | 1 keeps the focused column centred, instead of just on screen |
 
 ### Keys (Super is the modifier)
 
@@ -109,7 +121,7 @@ The configuration is `pkgs/dwl/files/config.h`. Change it, then
 | Super+Q | close the window |
 | Super+Left / Right | focus the column to the left / right; past the strip's end, the monitor on that side |
 | Super+Home / End | focus the first / last column |
-| Super+Shift+Left / Right | move the column left / right; past the strip's end, to the monitor on that side |
+| Super+Shift+Left / Right | move the column left / right; past the strip's end, to the monitor on that side, as its nearest column, and focus follows |
 | Super+- / Super+= | the column 10% narrower / wider |
 | Super+W | the next column width: 1/3, 1/2, 2/3, full |
 | Super+C | centre the column |
@@ -119,7 +131,7 @@ The configuration is `pkgs/dwl/files/config.h`. Change it, then
 | Super+1, 2 | view a tag; with Shift, move the window there; with Ctrl, toggle |
 | Super+P | `screenshot`: drag a region or click a monitor, Esc or right click cancels; saved in `~/Downloads` and copied to the clipboard |
 | Super+drag | move (left button; a column dropped on another swaps with it), resize (right), float (middle) |
-| Super+wheel | focus the column to the left (up) or right (down) |
+| Super+wheel | focus the column to the left (up) or right (down), on this monitor only |
 | Ctrl+Alt+E | quit dwl |
 | Ctrl+Alt+F1-F12 | switch console |
 
@@ -131,60 +143,6 @@ HDMI-A-1 on the left and DP-1 on the right. Set refresh rates with
 
 Xwayland is built in and starts on demand, so Steam, Wine and other X11
 programs just work.
-
-## reel
-
-`pkgs/reel` is a scrolling compositor made from dwl: its source in
-`pkgs/reel/files/` is dwl 0.9 with the patches above applied, then changed.
-dwl now has the same layout through `scroller.patch`; reel differs in its
-name and in having gaps on every edge.
-It is installed beside dwl; to use it, start `reel` where you started `dwl`,
-with the same autostart:
-
-```sh
-dbus-run-session reel -s ~/.config/dwl/autostart.sh
-```
-
-Its one layout is a strip of columns, as in niri or Hyprland's scrolling
-layout: each tiled window is a column as tall as the monitor, and the
-monitor shows part of the strip. New windows open right of the focused
-column, half the monitor wide; a window alone on its strip fills the
-monitor. Focusing a column that is not fully on
-screen, from the keyboard or with a click, scrolls the strip to it; focus
-that follows the mouse does not. Columns partly off a monitor are cut at
-its edge, so they never show on the monitor next to it. Each monitor and
-tag has its own strip; floating and fullscreen windows are not columns.
-
-The bar is dwl's (tags, status text, tray), plus the focused column's place
-on the strip, like `2/5`. The configuration is `pkgs/reel/files/config.h`:
-your dwl one, plus these, changed then with `doas tools/update.sh reel`:
-
-| Setting | |
-|---|---|
-| `gappx_in` | the gap between columns (10 px) |
-| `gappx_left`, `gappx_top`, `gappx_right`, `gappx_bottom` | the gaps at each edge of the monitor (10 px; `bottom` is above the bar) |
-| `borderpx` | border width (5 px) |
-| `colors` | bar and border colours: gruvbox, the focused window's border green |
-| `colwidth` | the width of new columns (0.5 of the monitor) |
-| `colwidths` | the widths Super+W cycles through (1/3, 1/2, 2/3, full) |
-| `centerfocused` | 1 keeps the focused column centred, instead of just on screen |
-
-Keys that differ from dwl's:
-
-| Keys | |
-|---|---|
-| Super+Left / Right | focus the column to the left / right; past the strip's end, the monitor on that side |
-| Super+Home / End | focus the first / last column |
-| Super+Shift+Left / Right | move the column left / right; past the strip's end, to the monitor on that side, as its nearest column, and focus follows |
-| Super+- / Super+= | the column 10% narrower / wider |
-| Super+W | the next column width: 1/3, 1/2, 2/3, full |
-| Super+Shift+F | the column fills the monitor; again, back to its width |
-| Super+C | centre the column |
-| Super+wheel | focus the column to the left (up) or right (down), on this monitor only |
-
-Super+Return does nothing: there is no main window. Super+drag of a column
-and dropping it on another swaps the two. The rest is as in dwl, and
-`man reel` lists it all.
 
 ## Other programs from this repository
 

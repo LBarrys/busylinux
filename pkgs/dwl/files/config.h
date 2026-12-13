@@ -1,4 +1,4 @@
-/* LBarrys dwl configuration: reel's scrolling columns (scroller.patch),
+/* LBarrys dwl configuration: scrolling columns (scroller.patch),
  * with a gap only between columns and above the bar.
  * Colours: gruvbox (green #98971a, grey #a89984, red #cc241d)
  * Startup programs live in ~/.config/dwl/autostart.sh (run via dwl -s). */

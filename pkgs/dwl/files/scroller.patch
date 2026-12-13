@@ -1,10 +1,11 @@
-Scrolling columns, from reel (pkgs/reel): the only layout. Each tiled window
-is a full-height column on a strip per monitor and tag; focusing a column off
-screen scrolls to it, and columns are clipped at the monitor's edge. Gaps per
-edge and between columns, a lone window fills the monitor, Super+arrows and
-Super+Shift+arrows cross to the next monitor at the strip's end, and the bar
-shows the column's place. Also fixes the crash on exit when Xwayland did not
-start. Applies after this recipe's other patches.
+Scrolling columns: the only layout. Each tiled window is a full-height column
+on a strip per monitor and tag; focusing a column off screen scrolls to it,
+and columns are clipped at the monitor's edge. Gaps per edge and between
+columns, a lone window fills the monitor, Super+arrows and Super+Shift+arrows
+cross to the next monitor at the strip's end, and the bar shows the column's
+place. Also fixes the crash on exit when Xwayland did not start. Applies
+after this recipe's other patches; to change it, apply them all to dwl 0.9,
+edit dwl.c, and diff it against the tree before this patch.
 
 --- a/dwl.c
 +++ b/dwl.c

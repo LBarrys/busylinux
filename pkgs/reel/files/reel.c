@@ -2803,8 +2803,11 @@ void
 scroller(Monitor *m)
 {
 	Client *c, *f = NULL;
-	int len = 0, x = 0, fx = 0, fw = 0;
+	int n = 0, len = 0, x = 0, fx = 0, fw = 0;
 	int width = m->w.width - 2 * gappx_out, height = m->w.height - 2 * gappx_out;
+
+	wl_list_for_each(c, &clients, link)
+		n += tiledon(c, m);
 
 	/* the strip's length, and the column to keep in view */
 	wl_list_for_each(c, &clients, link) {
@@ -2815,9 +2818,9 @@ scroller(Monitor *m)
 		if (c == m->scrollto) {
 			f = c;
 			fx = len;
-			fw = colpx(c, width);
+			fw = n == 1 ? width : colpx(c, width);
 		}
-		len += colpx(c, width);
+		len += n == 1 ? width : colpx(c, width);
 	}
 
 	if (f && (m->center || centerfocused))
@@ -2834,8 +2837,9 @@ scroller(Monitor *m)
 	wl_list_for_each(c, &clients, link) {
 		if (!tiledon(c, m))
 			continue;
+		/* a column alone fills the monitor, whatever its width */
 		resize(c, (struct wlr_box){.x = m->w.x + gappx_out + x - m->scroll,
-			.y = m->w.y + gappx_out, .width = colpx(c, width),
+			.y = m->w.y + gappx_out, .width = n == 1 ? width : colpx(c, width),
 			.height = height}, 0);
 		x += c->geom.width + gappx_in;
 	}
@@ -2868,37 +2872,89 @@ nextcolumn(Client *sel, int dir)
 	return NULL;
 }
 
+/* The monitor right next to the focused one on that side, if any: unlike
+ * dirtomon(), this does not wrap around from the last monitor to the first. */
+static Monitor *
+adjacentmon(int dir)
+{
+	struct wlr_output *next;
+	Monitor *m;
+
+	if (!selmon || !wlr_output_layout_get(output_layout, selmon->wlr_output))
+		return NULL;
+	next = wlr_output_layout_adjacent_output(output_layout,
+			dir > 0 ? WLR_DIRECTION_RIGHT : WLR_DIRECTION_LEFT,
+			selmon->wlr_output, selmon->m.x, selmon->m.y);
+	m = next ? next->data : NULL;
+	return m && m->wlr_output->enabled ? m : NULL;
+}
+
+/* arg->i of -1 or 1: the column to the left or right, or past the strip's
+ * end, the monitor on that side and the window focused there. 2 and -2:
+ * the last and first column. 3 and -3 (the wheel): as 1 and -1, but
+ * staying on this monitor. */
 void
 focuscolumn(const Arg *arg)
 {
-	Client *c, *sel = focustop(selmon);
+	Client *c = NULL, *sel = focustop(selmon);
+	Monitor *m;
 
-	if (!sel || (sel->isfullscreen && !client_has_children(sel)))
+	if (sel && sel->isfullscreen && !client_has_children(sel))
 		return;
 	/* from a floating window, go to the strip's first or last column */
-	if (sel->isfloating)
+	if (sel && sel->isfloating)
 		c = nextcolumn(sel, arg->i > 0 ? -2 : 2);
-	else
+	else if (sel)
 		c = nextcolumn(sel, arg->i);
-	if (c)
+	if (c) {
 		focusclient(c, 1);
+		return;
+	}
+	if ((arg->i == 1 || arg->i == -1) && (m = adjacentmon(arg->i))) {
+		selmon = m;
+		focusclient(focustop(m), 1);
+	}
 }
 
+/* arg->i of -1 or 1: swap the column with the one to the left or right.
+ * Past the strip's end (or a floating window), the window goes to the
+ * monitor on that side, at the near end of its strip, and keeps focus. */
 void
 movecolumn(const Arg *arg)
 {
-	Client *c, *sel = focustop(selmon);
+	Client *c, *sel = focustop(selmon), *at = NULL;
+	Monitor *m;
 
-	if (!sel || !tiledon(sel, selmon) || !(c = nextcolumn(sel, arg->i)))
+	if (!sel || sel->isfullscreen)
 		return;
+	if (tiledon(sel, selmon) && (c = nextcolumn(sel, arg->i))) {
+		wl_list_remove(&sel->link);
+		if (arg->i > 0)
+			wl_list_insert(&c->link, &sel->link);  /* right after c */
+		else
+			wl_list_insert(c->link.prev, &sel->link); /* right before c */
+		selmon->scrollto = sel;
+		arrange(selmon);
+		drawbars(); /* its place on the strip changed */
+		return;
+	}
+	if (!(m = adjacentmon(arg->i)))
+		return;
+	/* going right it becomes the new monitor's first column, going left
+	 * its last: the one nearest the monitor it came from */
+	wl_list_for_each(c, &clients, link) {
+		if (c != sel && tiledon(c, m) && (!at || arg->i < 0))
+			at = c;
+	}
 	wl_list_remove(&sel->link);
-	if (arg->i > 0)
-		wl_list_insert(&c->link, &sel->link);  /* right after c */
+	if (at && arg->i > 0)
+		wl_list_insert(at->link.prev, &sel->link);
+	else if (at)
+		wl_list_insert(&at->link, &sel->link);
 	else
-		wl_list_insert(c->link.prev, &sel->link); /* right before c */
-	selmon->scrollto = sel;
-	arrange(selmon);
-	drawbars(); /* its place on the strip changed */
+		wl_list_insert(clients.prev, &sel->link);
+	setmon(sel, m, 0);
+	focusclient(sel, 1);
 }
 
 /* arg->f is added to the focused column's width */

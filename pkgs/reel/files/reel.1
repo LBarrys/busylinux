@@ -17,7 +17,8 @@ It has one layout: the tiled windows on a monitor are columns on a strip
 as tall as the screen, and the monitor shows part of the strip.
 Focusing a column that is not fully on screen scrolls the strip to it;
 focus that follows the mouse does not scroll.
-New windows open right of the focused column, half the monitor wide.
+New windows open right of the focused column, half the monitor wide;
+a window alone on its strip fills the monitor.
 Floating and fullscreen windows are not columns.
 It draws gaps around the columns, a border around each window, and a bar
 with the tags, the focused column's place on the strip
@@ -57,11 +58,13 @@ monitors and bindings.
 The bindings in this build are:
 .Bl -tag -width 22n -offset indent -compact
 .It Mod-Left / Mod-Right
-Focus the column to the left / right.
+Focus the column to the left / right; past the end of the strip, the
+monitor on that side.
 .It Mod-Home / Mod-End
 Focus the first / last column.
-.It Mod-Alt-Left / Mod-Alt-Right
-Move the column left / right.
+.It Mod-Shift-Left / Mod-Shift-Right
+Move the column left / right; past the end of the strip, to the monitor
+on that side, where it becomes the nearest column, and focus follows it.
 .It Mod-minus / Mod-equal
 Make the column 10% narrower / wider.
 .It Mod-w
@@ -80,8 +83,6 @@ Show a tag.
 Move the window to a tag.
 .It Mod-Ctrl-Left / Mod-Ctrl-Right
 Focus the monitor to the left / right.
-.It Mod-Shift-Left / Mod-Shift-Right
-Move the window to that monitor and follow it.
 .It Mod-s / Mod-Shift-s
 Hide the window in the scratchpad / show it again.
 .It Ctrl-Alt-e
@@ -91,7 +92,7 @@ Quit
 .Ss Mouse commands
 .Bl -tag -width 22n -offset indent -compact
 .It Mod-wheel
-Focus the column to the left (up) or right (down).
+Focus the column to the left (up) or right (down), on this monitor only.
 .It Mod-Button1
 Move the window while dragging; a column dropped on another swaps places
 with it.

@@ -132,7 +132,8 @@ dbus-run-session reel -s ~/.config/dwl/autostart.sh
 Its one layout is a strip of columns, as in niri or Hyprland's scrolling
 layout: each tiled window is a column as tall as the monitor, and the
 monitor shows part of the strip. New windows open right of the focused
-column, half the monitor wide. Focusing a column that is not fully on
+column, half the monitor wide; a window alone on its strip fills the
+monitor. Focusing a column that is not fully on
 screen, from the keyboard or with a click, scrolls the strip to it; focus
 that follows the mouse does not. Columns partly off a monitor are cut at
 its edge, so they never show on the monitor next to it. Each monitor and
@@ -155,14 +156,14 @@ Keys that differ from dwl's:
 
 | Keys | |
 |---|---|
-| Super+Left / Right | focus the column to the left / right |
+| Super+Left / Right | focus the column to the left / right; past the strip's end, the monitor on that side |
 | Super+Home / End | focus the first / last column |
-| Super+Alt+Left / Right | move the column left / right |
+| Super+Shift+Left / Right | move the column left / right; past the strip's end, to the monitor on that side, as its nearest column, and focus follows |
 | Super+- / Super+= | the column 10% narrower / wider |
 | Super+W | the next column width: 1/3, 1/2, 2/3, full |
 | Super+Shift+F | the column fills the monitor; again, back to its width |
 | Super+C | centre the column |
-| Super+wheel | focus the column to the left (up) or right (down) |
+| Super+wheel | focus the column to the left (up) or right (down), on this monitor only |
 
 Super+Return does nothing: there is no main window. Super+drag of a column
 and dropping it on another swaps the two. The rest is as in dwl, and

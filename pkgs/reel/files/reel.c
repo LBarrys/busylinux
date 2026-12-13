@@ -2787,7 +2787,7 @@ resize(Client *c, struct wlr_box geo, int interact)
 static int
 colpx(const Client *c, int width)
 {
-	/* width is the window area less the outer gaps; columns of 0.5 fill
+	/* width is the window area less the left and right gaps; columns of 0.5 fill
 	 * it exactly with one inner gap between them */
 	float f = c->cw > 0 ? c->cw : colwidth;
 	return MAX(1, (int)roundf(f * (float)(width + gappx_in)) - gappx_in);
@@ -2804,7 +2804,8 @@ scroller(Monitor *m)
 {
 	Client *c, *f = NULL;
 	int n = 0, len = 0, x = 0, fx = 0, fw = 0;
-	int width = m->w.width - 2 * gappx_out, height = m->w.height - 2 * gappx_out;
+	int width = m->w.width - gappx_left - gappx_right;
+	int height = m->w.height - gappx_top - gappx_bottom;
 
 	wl_list_for_each(c, &clients, link)
 		n += tiledon(c, m);
@@ -2838,8 +2839,8 @@ scroller(Monitor *m)
 		if (!tiledon(c, m))
 			continue;
 		/* a column alone fills the monitor, whatever its width */
-		resize(c, (struct wlr_box){.x = m->w.x + gappx_out + x - m->scroll,
-			.y = m->w.y + gappx_out, .width = n == 1 ? width : colpx(c, width),
+		resize(c, (struct wlr_box){.x = m->w.x + gappx_left + x - m->scroll,
+			.y = m->w.y + gappx_top, .width = n == 1 ? width : colpx(c, width),
 			.height = height}, 0);
 		x += c->geom.width + gappx_in;
 	}

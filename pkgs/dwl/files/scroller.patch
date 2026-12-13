@@ -1,0 +1,823 @@
+Scrolling columns, from reel (pkgs/reel): the only layout. Each tiled window
+is a full-height column on a strip per monitor and tag; focusing a column off
+screen scrolls to it, and columns are clipped at the monitor's edge. Gaps per
+edge and between columns, a lone window fills the monitor, Super+arrows and
+Super+Shift+arrows cross to the next monitor at the strip's end, and the bar
+shows the column's place. Also fixes the crash on exit when Xwayland did not
+start. Applies after this recipe's other patches.
+
+--- a/dwl.c
++++ b/dwl.c
+@@ -171,6 +171,7 @@
+ 	unsigned int bw;
+ 	uint32_t tags;
+ 	int isfloating, isurgent, isfullscreen;
++	float cw, prevcw; /* column width, a fraction of the monitor; 0: colwidth */
+ 	struct wl_list link_temp;
+ } Client;
+ 
+@@ -212,11 +213,6 @@
+ } LayerSurface;
+ 
+ typedef struct {
+-	const char *symbol;
+-	void (*arrange)(Monitor *);
+-} Layout;
+-
+-typedef struct {
+ 	struct wlr_buffer base;
+ 	struct wl_listener release;
+ 	bool busy;
+@@ -244,14 +240,13 @@
+ 	Tray *tray;
+ 	struct wlr_box w; /* window area, layout-relative */
+ 	struct wl_list layers[4]; /* LayerSurface.link */
+-	const Layout *lt[2];
+ 	unsigned int seltags;
+-	unsigned int sellt;
+ 	uint32_t tagset[2];
+-	float mfact;
+ 	int gamma_lut_changed;
+-	int nmaster;
+-	char ltsymbol[16];
++	char ltsymbol[16]; /* column position, "2/5" */
++	int scroll;        /* strip position at the left of the window area */
++	Client *scrollto;  /* column to bring into view at the next arrange */
++	int center;        /* center scrollto instead of just fitting it */
+ 	int asleep;
+ 	Drwl *drw;
+ 	Buffer *pool[2];
+@@ -260,10 +255,7 @@
+ 
+ typedef struct {
+ 	const char *name;
+-	float mfact;
+-	int nmaster;
+ 	float scale;
+-	const Layout *lt;
+ 	enum wl_output_transform rr;
+ 	int x, y;
+ 	uint32_t tags; /* tags the monitor starts on, 0 means tag 1 */
+@@ -348,13 +340,18 @@
+ static void droptiled(Client *c);
+ static void printstatus(void);
+ static void focusclient(Client *c, int lift);
++static void centercolumn(const Arg *arg);
++static void cyclecolwidth(const Arg *arg);
++static void focuscolumn(const Arg *arg);
+ static void focusmon(const Arg *arg);
+-static void focusstack(const Arg *arg);
+-static Client *focustop(Monitor *m);
++static void maximizecolumn(const Arg *arg);
++static void movecolumn(const Arg *arg);
++static void scroller(Monitor *m);
++static void setcolwidth(const Arg *arg);
++static int tiledon(const Client *c, const Monitor *m);static Client *focustop(Monitor *m);
+ static void fullscreennotify(struct wl_listener *listener, void *data);
+ static void gpureset(struct wl_listener *listener, void *data);
+ static void handlesig(int signo);
+-static void incnmaster(const Arg *arg);
+ static void inputdevice(struct wl_listener *listener, void *data);
+ static const Key *keybinding(uint32_t mods, xkb_keysym_t sym);
+ static void keypress(struct wl_listener *listener, void *data);
+@@ -364,7 +361,6 @@
+ static void locksession(struct wl_listener *listener, void *data);
+ static void mapnotify(struct wl_listener *listener, void *data);
+ static void maximizenotify(struct wl_listener *listener, void *data);
+-static void monocle(Monitor *m);
+ static void motionabsolute(struct wl_listener *listener, void *data);
+ static void motionnotify(uint32_t time, struct wlr_input_device *device, double sx,
+ 		double sy, double sx_unaccel, double sy_unaccel);
+@@ -388,8 +384,6 @@
+ static void setcursorshape(struct wl_listener *listener, void *data);
+ static void setfloating(Client *c, int floating);
+ static void setfullscreen(Client *c, int fullscreen);
+-static void setlayout(const Arg *arg);
+-static void setmfact(const Arg *arg);
+ static void setmon(Client *c, Monitor *m, uint32_t newtags);
+ static void setpsel(struct wl_listener *listener, void *data);
+ static void setscratchpad(const Arg *arg);
+@@ -400,7 +394,6 @@
+ static int statusin(int fd, unsigned int mask, void *data);
+ static void tag(const Arg *arg);
+ static void tagmon(const Arg *arg);
+-static void tile(Monitor *m);
+ static void togglebar(const Arg *arg);
+ static void togglefloating(const Arg *arg);
+ static void togglefullscreen(const Arg *arg);
+@@ -424,7 +417,6 @@
+ static Monitor *xytomon(double x, double y);
+ static void xytonode(double x, double y, struct wlr_surface **psurface,
+ 		Client **pc, LayerSurface **pl, double *nx, double *ny);
+-static void zoom(const Arg *arg);
+ 
+ /* variables */
+ static pid_t child_pid = -1;
+@@ -478,6 +470,7 @@
+ static Client *grabc;
+ static int grabcx, grabcy; /* client-relative */
+ static int grabc_tiled; /* grabc was tiled before a Super+drag move */
++static int scrolling;   /* arrange() is bringing a column into view */
+ 
+ static struct wlr_output_layout *output_layout;
+ static struct wlr_box sgeom;
+@@ -634,26 +627,15 @@
+ 	wlr_scene_node_set_enabled(&m->fullscreen_bg->node,
+ 			(c = focustop(m)) && c->isfullscreen);
+ 
+-	strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, sizeof(m->ltsymbol));
+-
+-	/* We move all clients (except fullscreen and unmanaged) to LyrTile while
+-	 * in floating layout to avoid "real" floating clients be always on top */
++	/* floating windows stay above the columns */
+ 	wl_list_for_each(c, &clients, link) {
+-		if (c->mon != m || c->scene->node.parent == layers[LyrFS])
+-			continue;
+-
+-		wlr_scene_node_reparent(&c->scene->node,
+-				(!m->lt[m->sellt]->arrange && c->isfloating)
+-						? layers[LyrTile]
+-						: (m->lt[m->sellt]->arrange && c->isfloating)
+-								? layers[LyrFloat]
+-								: c->scene->node.parent);
++		if (c->mon == m && c->isfloating && c->scene->node.parent != layers[LyrFS])
++			wlr_scene_node_reparent(&c->scene->node, layers[LyrFloat]);
+ 	}
+ 
+-	if (m->lt[m->sellt]->arrange)
+-		m->lt[m->sellt]->arrange(m);
+-	/* keep the cursor on the focused window when the layout moves it */
+-	if (m == selmon)
++	scroller(m);
++	/* keep the cursor on the focused window when the columns move */
++	if (m == selmon && !scrolling)
+ 		warpcursor(focustop(selmon));
+ 	motionnotify(0, NULL, 0, 0, 0, 0);
+ 	checkidleinhibitor(NULL);
+@@ -748,6 +730,15 @@
+ 	mods = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
+ 	for (a = axes; a < END(axes); a++) {
+ 		if (CLEANMASK(mods) == CLEANMASK(a->mod) && adir == a->dir && a->func) {
++			/* a touchpad sends many small steps: one action per 40 units */
++			static double acc;
++			if (event->source == WL_POINTER_AXIS_SOURCE_FINGER
++					|| event->source == WL_POINTER_AXIS_SOURCE_CONTINUOUS) {
++				acc += fabs(event->delta);
++				if (acc < 40)
++					return;
++				acc = 0;
++			}
+ 			a->func(&a->arg);
+ 			return;
+ 		}
+@@ -1094,8 +1085,11 @@
+ 	wl_list_remove(&new_session_lock.link);
+ 	wl_list_remove(&new_foreign_toplevel_capture_request.link);
+ #ifdef XWAYLAND
+-	wl_list_remove(&new_xwayland_surface.link);
+-	wl_list_remove(&xwayland_ready.link);
++	/* only added when Xwayland started */
++	if (new_xwayland_surface.link.next) {
++		wl_list_remove(&new_xwayland_surface.link);
++		wl_list_remove(&xwayland_ready.link);
++	}
+ #endif
+ }
+ 
+@@ -1377,13 +1371,8 @@
+ 		if (!r->name || strstr(wlr_output->name, r->name)) {
+ 			m->m.x = r->x;
+ 			m->m.y = r->y;
+-			m->mfact = r->mfact;
+-			m->nmaster = r->nmaster;
+-			m->lt[0] = r->lt;
+-			m->lt[1] = &layouts[LENGTH(layouts) > 1 && r->lt != &layouts[1]];
+ 			if (r->tags & TAGMASK)
+ 				m->tagset[0] = m->tagset[1] = r->tags & TAGMASK;
+-			strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, sizeof(m->ltsymbol));
+ 			wlr_output_state_set_scale(&state, r->scale);
+ 			wlr_output_state_set_transform(&state, r->rr);
+ 			break;
+@@ -1759,7 +1748,7 @@
+ 
+ 	traywidth = tray_get_width(m->tray);
+ 
+-	/* background: no layout symbol or window title */
++	/* background: no window title */
+ 	drwl_setscheme(m->drw, colors[SchemeNorm]);
+ 	drwl_rect(m->drw, 0, 0, m->b.width, m->b.height, 1, 1);
+ 
+@@ -1786,6 +1775,28 @@
+ 		x += w;
+ 	}
+ 
++	/* the focused column's place on the strip, "2/5", or the number of
++	 * columns when a floating window has focus */
++	i = 0;
++	occ = 0;
++	wl_list_for_each(c, &clients, link) {
++		if (!tiledon(c, m))
++			continue;
++		occ++;
++		if (c == focustop(m))
++			i = occ;
++	}
++	m->ltsymbol[0] = '\0';
++	if (i)
++		snprintf(m->ltsymbol, sizeof(m->ltsymbol), "%u/%u", i, occ);
++	else if (occ)
++		snprintf(m->ltsymbol, sizeof(m->ltsymbol), "%u", occ);
++	if (m->ltsymbol[0]) {
++		w = TEXTW(m, m->ltsymbol);
++		drwl_setscheme(m->drw, colors[SchemeNorm]);
++		drwl_text(m->drw, x, 0, w, m->b.height, m->lrpad / 2, m->ltsymbol, 0);
++	}
++
+ 	/* status text on every monitor, right aligned, next to the tray.
+ 	 * Before the tray goes the status separator (" |"); the tray's own
+ 	 * spacing stands in for the space after it. */
+@@ -1935,6 +1946,16 @@
+ 	if (locked)
+ 		return;
+ 
++	/* A column focused from the keyboard or by a click comes fully into
++	 * view first; focus that follows the mouse leaves the view alone. */
++	if (c && lift && tiledon(c, c->mon) && (c->geom.x < c->mon->w.x
++			|| c->geom.x + c->geom.width > c->mon->w.x + c->mon->w.width)) {
++		c->mon->scrollto = c;
++		scrolling = 1;
++		arrange(c->mon);
++		scrolling = 0;
++	}
++
+ 	/* Warp cursor to center of client if it is outside */
+ 	if (lift)
+ 		warpcursor(c);
+@@ -2022,32 +2043,6 @@
+ 	focusclient(focustop(selmon), 1);
+ }
+ 
+-void
+-focusstack(const Arg *arg)
+-{
+-	/* Focus the next or previous client (in tiling order) on selmon */
+-	Client *c, *sel = focustop(selmon);
+-	if (!sel || (sel->isfullscreen && !client_has_children(sel)))
+-		return;
+-	if (arg->i > 0) {
+-		wl_list_for_each(c, &sel->link, link) {
+-			if (&c->link == &clients)
+-				continue; /* wrap past the sentinel node */
+-			if (VISIBLEON(c, selmon))
+-				break; /* found it */
+-		}
+-	} else {
+-		wl_list_for_each_reverse(c, &sel->link, link) {
+-			if (&c->link == &clients)
+-				continue; /* wrap past the sentinel node */
+-			if (VISIBLEON(c, selmon))
+-				break; /* found it */
+-		}
+-	}
+-	/* If only one client is visible on selmon, then c == sel */
+-	focusclient(c, 1);
+-}
+-
+ /* We probably should change the name of this: it sounds like it
+  * will focus the topmost client of this mon, when actually will
+  * only return that client */
+@@ -2104,15 +2099,6 @@
+ }
+ 
+ void
+-incnmaster(const Arg *arg)
+-{
+-	if (!arg || !selmon)
+-		return;
+-	selmon->nmaster = MAX(selmon->nmaster + arg->i, 0);
+-	arrange(selmon);
+-}
+-
+-void
+ inputdevice(struct wl_listener *listener, void *data)
+ {
+ 	/* This event is raised by the backend when a new input device becomes
+@@ -2332,12 +2318,12 @@
+ 	c->geom.width += 2 * c->bw;
+ 	c->geom.height += 2 * c->bw;
+ 
+-	/* Insert this client into client lists. */
+-	if (clients.prev)
+-		// tile at the bottom
+-		wl_list_insert(clients.prev, &c->link);
++	/* Insert this client into client lists: right of the focused column,
++	 * or at the end of the strip */
++	if ((w = focustop(selmon)) && !w->isfloating && !w->isfullscreen)
++		wl_list_insert(&w->link, &c->link);
+ 	else
+-		wl_list_insert(&clients, &c->link);
++		wl_list_insert(clients.prev, &c->link);
+ 	wl_list_insert(&fstack, &c->flink);
+ 
+ 	c->foreign_toplevel_handle = wlr_ext_foreign_toplevel_handle_v1_create(
+@@ -2391,24 +2377,6 @@
+ }
+ 
+ void
+-monocle(Monitor *m)
+-{
+-	Client *c;
+-	int n = 0;
+-
+-	wl_list_for_each(c, &clients, link) {
+-		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
+-			continue;
+-		resize(c, m->w, 0);
+-		n++;
+-	}
+-	if (n)
+-		snprintf(m->ltsymbol, LENGTH(m->ltsymbol), "[%d]", n);
+-	if ((c = focustop(m)))
+-		wlr_scene_node_raise_to_top(&c->scene->node);
+-}
+-
+-void
+ motionabsolute(struct wl_listener *listener, void *data)
+ {
+ 	/* This event is forwarded by the cursor when a pointer emits an _absolute_
+@@ -2547,8 +2515,7 @@
+ 		return;
+ 
+ 	/* A tiled window that is moved goes back to the tiling when dropped */
+-	grabc_tiled = arg->ui == CurMove && !grabc->isfloating
+-		&& grabc->mon && grabc->mon->lt[grabc->mon->sellt]->arrange;
++	grabc_tiled = arg->ui == CurMove && !grabc->isfloating && grabc->mon;
+ 
+ 	/* Float the window and tell motionnotify to grab it */
+ 	setfloating(grabc, 1);
+@@ -2764,32 +2731,295 @@
+ void
+ resize(Client *c, struct wlr_box geo, int interact)
+ {
+-	struct wlr_box *bbox;
+-	struct wlr_box clip;
++	/* the whole layout: nothing is clipped */
++	static const struct wlr_box all = {INT_MIN / 4, INT_MIN / 4, INT_MAX / 2, INT_MAX / 2};
++	struct wlr_box *bbox, clip, vis, b[4], v;
++	int i, tiled, shown = 1;
+ 
+ 	if (!c->mon || !client_surface(c)->mapped)
+ 		return;
+ 
++	/* A column keeps its place on the strip even off the monitor; the
++	 * parts outside the monitor's window area are clipped away, so they
++	 * never show on the monitor next to it. */
++	tiled = !interact && tiledon(c, c->mon);
+ 	bbox = interact ? &sgeom : &c->mon->w;
+ 
+ 	client_set_bounds(c, geo.width, geo.height);
+ 	c->geom = geo;
+-	applybounds(c, bbox);
++	applybounds(c, tiled ? (struct wlr_box *)&all : bbox);
++	/* the visible area, relative to the client's top left corner */
++	vis = tiled ? c->mon->w : all;
++	vis.x -= c->geom.x;
++	vis.y -= c->geom.y;
+ 
+ 	/* Update scene-graph, including borders */
+ 	wlr_scene_node_set_position(&c->scene->node, c->geom.x, c->geom.y);
+ 	wlr_scene_node_set_position(&c->scene_surface->node, c->bw, c->bw);
+-	wlr_scene_rect_set_size(c->border[0], c->geom.width, c->bw);
+-	wlr_scene_rect_set_size(c->border[1], c->geom.width, c->bw);
+-	wlr_scene_rect_set_size(c->border[2], c->bw, c->geom.height - 2 * c->bw);
+-	wlr_scene_rect_set_size(c->border[3], c->bw, c->geom.height - 2 * c->bw);
+-	wlr_scene_node_set_position(&c->border[1]->node, 0, c->geom.height - c->bw);
+-	wlr_scene_node_set_position(&c->border[2]->node, 0, c->bw);
+-	wlr_scene_node_set_position(&c->border[3]->node, c->geom.width - c->bw, c->bw);
++	b[0] = (struct wlr_box){0, 0, c->geom.width, c->bw};
++	b[1] = (struct wlr_box){0, c->geom.height - c->bw, c->geom.width, c->bw};
++	b[2] = (struct wlr_box){0, c->bw, c->bw, c->geom.height - 2 * c->bw};
++	b[3] = (struct wlr_box){c->geom.width - c->bw, c->bw, c->bw, c->geom.height - 2 * c->bw};
++	for (i = 0; i < 4; i++) {
++		if (!wlr_box_intersection(&v, &b[i], &vis))
++			v = (struct wlr_box){0};
++		wlr_scene_rect_set_size(c->border[i], v.width, v.height);
++		wlr_scene_node_set_position(&c->border[i]->node, v.x, v.y);
++	}
+ 
+ 	client_set_size(c, c->geom.width - 2 * c->bw, c->geom.height - 2 * c->bw);
+ 	client_get_clip(c, &clip);
+-	wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);
++	if (tiled) {
++		/* the surface's origin is at bw - clip.x in the client */
++		vis.x -= c->bw - clip.x;
++		vis.y -= c->bw - clip.y;
++		shown = wlr_box_intersection(&clip, &clip, &vis);
++		wlr_scene_node_set_enabled(&c->scene->node, shown && VISIBLEON(c, c->mon));
++	}
++	if (shown)
++		wlr_scene_subsurface_tree_set_clip(&c->scene_surface->node, &clip);
++}
++
++/* The one layout: the tiled windows on a monitor's visible tags are
++ * columns on a strip as tall as the window area, in the clients list's
++ * order, and the monitor shows a window-wide part of it. */
++static int
++colpx(const Client *c, int width)
++{
++	/* width is the window area less the left and right gaps; columns of 0.5 fill
++	 * it exactly with one inner gap between them */
++	float f = c->cw > 0 ? c->cw : colwidth;
++	return MAX(1, (int)roundf(f * (float)(width + gappx_in)) - gappx_in);
++}
++
++int
++tiledon(const Client *c, const Monitor *m)
++{
++	return m && VISIBLEON(c, m) && !c->isfloating && !c->isfullscreen;
++}
++
++void
++scroller(Monitor *m)
++{
++	Client *c, *f = NULL;
++	int n = 0, len = 0, x = 0, fx = 0, fw = 0;
++	int width = m->w.width - gappx_left - gappx_right;
++	int height = m->w.height - gappx_top - gappx_bottom;
++
++	wl_list_for_each(c, &clients, link)
++		n += tiledon(c, m);
++
++	/* the strip's length, and the column to keep in view */
++	wl_list_for_each(c, &clients, link) {
++		if (!tiledon(c, m))
++			continue;
++		if (len)
++			len += gappx_in;
++		if (c == m->scrollto) {
++			f = c;
++			fx = len;
++			fw = n == 1 ? width : colpx(c, width);
++		}
++		len += n == 1 ? width : colpx(c, width);
++	}
++
++	if (f && (m->center || centerfocused))
++		m->scroll = fx + fw / 2 - width / 2;
++	else if (f && fx < m->scroll)
++		m->scroll = fx;
++	else if (f && fx + fw > m->scroll + width)
++		m->scroll = fx + fw - width;
++	/* no empty space at the ends of a strip that is wider than the monitor */
++	m->scroll = len <= width ? 0 : MAX(0, MIN(m->scroll, len - width));
++	m->scrollto = NULL;
++	m->center = 0;
++
++	wl_list_for_each(c, &clients, link) {
++		if (!tiledon(c, m))
++			continue;
++		/* a column alone fills the monitor, whatever its width */
++		resize(c, (struct wlr_box){.x = m->w.x + gappx_left + x - m->scroll,
++			.y = m->w.y + gappx_top, .width = n == 1 ? width : colpx(c, width),
++			.height = height}, 0);
++		x += c->geom.width + gappx_in;
++	}
++}
++
++/* The next (arg->i > 0) or previous tiled window on the focused monitor,
++ * or with arg->i of 2 or -2, the last or first. */
++static Client *
++nextcolumn(Client *sel, int dir)
++{
++	Client *c, *found = NULL;
++
++	if (dir == 2 || dir == -2) {
++		wl_list_for_each(c, &clients, link)
++			if (tiledon(c, selmon) && (!found || dir > 0))
++				found = c;
++		return found;
++	}
++	if (dir > 0) {
++		for (c = wl_container_of(sel->link.next, c, link); &c->link != &clients;
++				c = wl_container_of(c->link.next, c, link))
++			if (tiledon(c, selmon))
++				return c;
++	} else {
++		for (c = wl_container_of(sel->link.prev, c, link); &c->link != &clients;
++				c = wl_container_of(c->link.prev, c, link))
++			if (tiledon(c, selmon))
++				return c;
++	}
++	return NULL;
++}
++
++/* The monitor right next to the focused one on that side, if any: unlike
++ * dirtomon(), this does not wrap around from the last monitor to the first. */
++static Monitor *
++adjacentmon(int dir)
++{
++	struct wlr_output *next;
++	Monitor *m;
++
++	if (!selmon || !wlr_output_layout_get(output_layout, selmon->wlr_output))
++		return NULL;
++	next = wlr_output_layout_adjacent_output(output_layout,
++			dir > 0 ? WLR_DIRECTION_RIGHT : WLR_DIRECTION_LEFT,
++			selmon->wlr_output, selmon->m.x, selmon->m.y);
++	m = next ? next->data : NULL;
++	return m && m->wlr_output->enabled ? m : NULL;
++}
++
++/* arg->i of -1 or 1: the column to the left or right, or past the strip's
++ * end, the monitor on that side and the window focused there. 2 and -2:
++ * the last and first column. 3 and -3 (the wheel): as 1 and -1, but
++ * staying on this monitor. */
++void
++focuscolumn(const Arg *arg)
++{
++	Client *c = NULL, *sel = focustop(selmon);
++	Monitor *m;
++
++	if (sel && sel->isfullscreen && !client_has_children(sel))
++		return;
++	/* from a floating window, go to the strip's first or last column */
++	if (sel && sel->isfloating)
++		c = nextcolumn(sel, arg->i > 0 ? -2 : 2);
++	else if (sel)
++		c = nextcolumn(sel, arg->i);
++	if (c) {
++		focusclient(c, 1);
++		return;
++	}
++	if ((arg->i == 1 || arg->i == -1) && (m = adjacentmon(arg->i))) {
++		selmon = m;
++		focusclient(focustop(m), 1);
++	}
++}
++
++/* arg->i of -1 or 1: swap the column with the one to the left or right.
++ * Past the strip's end (or a floating window), the window goes to the
++ * monitor on that side, at the near end of its strip, and keeps focus. */
++void
++movecolumn(const Arg *arg)
++{
++	Client *c, *sel = focustop(selmon), *at = NULL;
++	Monitor *m;
++
++	if (!sel || sel->isfullscreen)
++		return;
++	if (tiledon(sel, selmon) && (c = nextcolumn(sel, arg->i))) {
++		wl_list_remove(&sel->link);
++		if (arg->i > 0)
++			wl_list_insert(&c->link, &sel->link);  /* right after c */
++		else
++			wl_list_insert(c->link.prev, &sel->link); /* right before c */
++		selmon->scrollto = sel;
++		arrange(selmon);
++		drawbars(); /* its place on the strip changed */
++		return;
++	}
++	if (!(m = adjacentmon(arg->i)))
++		return;
++	/* going right it becomes the new monitor's first column, going left
++	 * its last: the one nearest the monitor it came from */
++	wl_list_for_each(c, &clients, link) {
++		if (c != sel && tiledon(c, m) && (!at || arg->i < 0))
++			at = c;
++	}
++	wl_list_remove(&sel->link);
++	if (at && arg->i > 0)
++		wl_list_insert(at->link.prev, &sel->link);
++	else if (at)
++		wl_list_insert(&at->link, &sel->link);
++	else
++		wl_list_insert(clients.prev, &sel->link);
++	setmon(sel, m, 0);
++	focusclient(sel, 1);
++}
++
++/* arg->f is added to the focused column's width */
++void
++setcolwidth(const Arg *arg)
++{
++	Client *sel = focustop(selmon);
++	float f;
++
++	if (!sel || !tiledon(sel, selmon))
++		return;
++	f = (sel->cw > 0 ? sel->cw : colwidth) + arg->f;
++	sel->cw = MAX(0.1f, MIN(1.0f, f));
++	selmon->scrollto = sel;
++	arrange(selmon);
++}
++
++/* the next width in colwidths, wider than the focused column's */
++void
++cyclecolwidth(const Arg *arg)
++{
++	Client *sel = focustop(selmon);
++	float f;
++	size_t i;
++
++	if (!sel || !tiledon(sel, selmon))
++		return;
++	f = sel->cw > 0 ? sel->cw : colwidth;
++	for (i = 0; i < LENGTH(colwidths) && colwidths[i] <= f + 0.01f; i++)
++		;
++	sel->cw = colwidths[i < LENGTH(colwidths) ? i : 0];
++	selmon->scrollto = sel;
++	arrange(selmon);
++}
++
++/* the focused column fills the monitor, or goes back to its width */
++void
++maximizecolumn(const Arg *arg)
++{
++	Client *sel = focustop(selmon);
++	float f;
++
++	if (!sel || !tiledon(sel, selmon))
++		return;
++	f = sel->cw > 0 ? sel->cw : colwidth;
++	if (f < 0.999f) {
++		sel->prevcw = f;
++		sel->cw = 1.0f;
++	} else {
++		sel->cw = sel->prevcw > 0 ? sel->prevcw : colwidth;
++	}
++	selmon->scrollto = sel;
++	arrange(selmon);
++}
++
++void
++centercolumn(const Arg *arg)
++{
++	Client *sel = focustop(selmon);
++
++	if (!sel || !tiledon(sel, selmon))
++		return;
++	selmon->scrollto = sel;
++	selmon->center = 1;
++	arrange(selmon);
+ }
+ 
+ void
+@@ -2895,7 +3125,7 @@
+ 	Client *sc, *p = client_get_parent(c);
+ 	c->isfloating = floating;
+ 	/* If in floating layout do not change the client's layer */
+-	if (!c->mon || !client_surface(c)->mapped || !c->mon->lt[c->mon->sellt]->arrange)
++	if (!c->mon || !client_surface(c)->mapped)
+ 		return;
+ 	/* Check if unfloated client was part of any scratchpad slot
+ 	 * and remove it from that slot if so */
+@@ -2913,6 +3143,10 @@
+ 	wlr_scene_node_reparent(&c->scene->node, layers[c->isfullscreen ||
+ 			(p && p->isfullscreen) ? LyrFS
+ 			: c->isfloating ? LyrFloat : LyrTile]);
++	/* a column that floats now is no longer cut at the monitor's edge,
++	 * and comes back onto the monitor if it was off it */
++	if (floating && !c->isfullscreen)
++		resize(c, c->geom, 0);
+ 	arrange(c->mon);
+ 	drawbars();
+ }
+@@ -2941,35 +3175,6 @@
+ }
+ 
+ void
+-setlayout(const Arg *arg)
+-{
+-	if (!selmon)
+-		return;
+-	if (!arg || !arg->v || arg->v != selmon->lt[selmon->sellt])
+-		selmon->sellt ^= 1;
+-	if (arg && arg->v)
+-		selmon->lt[selmon->sellt] = (Layout *)arg->v;
+-	strncpy(selmon->ltsymbol, selmon->lt[selmon->sellt]->symbol, sizeof(selmon->ltsymbol));
+-	arrange(selmon);
+-	drawbar(selmon);
+-}
+-
+-/* arg > 1.0 will set mfact absolutely */
+-void
+-setmfact(const Arg *arg)
+-{
+-	float f;
+-
+-	if (!arg || !selmon || !selmon->lt[selmon->sellt]->arrange)
+-		return;
+-	f = arg->f < 1.0f ? arg->f + selmon->mfact : arg->f - 1.0f;
+-	if (f < 0.1 || f > 0.9)
+-		return;
+-	selmon->mfact = f;
+-	arrange(selmon);
+-}
+-
+-void
+ setmon(Client *c, Monitor *m, uint32_t newtags)
+ {
+ 	Monitor *oldmon = c->mon;
+@@ -3359,40 +3564,6 @@
+ }
+ 
+ void
+-tile(Monitor *m)
+-{
+-	unsigned int mw, my, ty;
+-	int i, n = 0;
+-	Client *c;
+-
+-	wl_list_for_each(c, &clients, link)
+-		if (VISIBLEON(c, m) && !c->isfloating && !c->isfullscreen)
+-			n++;
+-	if (n == 0)
+-		return;
+-
+-	if (n > m->nmaster)
+-		mw = m->nmaster ? (int)roundf(m->w.width * m->mfact) : 0;
+-	else
+-		mw = m->w.width;
+-	i = my = ty = 0;
+-	wl_list_for_each(c, &clients, link) {
+-		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
+-			continue;
+-		if (i < m->nmaster) {
+-			resize(c, (struct wlr_box){.x = m->w.x, .y = m->w.y + my, .width = mw,
+-				.height = (m->w.height - my) / (MIN(n, m->nmaster) - i)}, 0);
+-			my += c->geom.height;
+-		} else {
+-			resize(c, (struct wlr_box){.x = m->w.x + mw, .y = m->w.y + ty,
+-				.width = m->w.width - mw, .height = (m->w.height - ty) / (n - i)}, 0);
+-			ty += c->geom.height;
+-		}
+-		i++;
+-	}
+-}
+-
+-void
+ togglebar(const Arg *arg)
+ {
+ 	wlr_scene_node_set_enabled(&selmon->scene_buffer->node,
+@@ -3479,6 +3650,12 @@
+ 	}
+ 	if (c == focused_client)
+ 		focused_client = NULL;
++	{
++		Monitor *m;
++		wl_list_for_each(m, &mons, link)
++			if (m->scrollto == c)
++				m->scrollto = NULL;
++	}
+ 
+ 	if (client_is_unmanaged(c)) {
+ 		if (c == exclusive_focus) {
+@@ -3803,39 +3980,6 @@
+ 	toplevel_from_wlr_surface(surface, pc, pl);
+ }
+ 
+-void
+-zoom(const Arg *arg)
+-{
+-	Client *c, *sel = focustop(selmon);
+-
+-	if (!sel || !selmon || !selmon->lt[selmon->sellt]->arrange || sel->isfloating)
+-		return;
+-
+-	/* Search for the first tiled window that is not sel, marking sel as
+-	 * NULL if we pass it along the way */
+-	wl_list_for_each(c, &clients, link) {
+-		if (VISIBLEON(c, selmon) && !c->isfloating) {
+-			if (c != sel)
+-				break;
+-			sel = NULL;
+-		}
+-	}
+-
+-	/* Return if no other tiled window was found */
+-	if (&c->link == &clients)
+-		return;
+-
+-	/* If we passed sel, move c to the front; otherwise, move sel to the
+-	 * front */
+-	if (!sel)
+-		sel = c;
+-	wl_list_remove(&sel->link);
+-	wl_list_insert(&clients, &sel->link);
+-
+-	focusclient(sel, 1);
+-	arrange(selmon);
+-}
+-
+ #ifdef XWAYLAND
+ void
+ activatex11(struct wl_listener *listener, void *data)
+@@ -3867,7 +4011,7 @@
+ 				event->x, event->y, event->width, event->height);
+ 		return;
+ 	}
+-	if ((c->isfloating && c != grabc) || !c->mon->lt[c->mon->sellt]->arrange) {
++	if (c->isfloating && c != grabc) {
+ 		resize(c, (struct wlr_box){.x = event->x - c->bw,
+ 				.y = event->y - c->bw, .width = event->width + c->bw * 2,
+ 				.height = event->height + c->bw * 2}, 0);

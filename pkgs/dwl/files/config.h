@@ -1,8 +1,7 @@
-/* LBarrys dwl configuration, mirroring the niri config.
+/* LBarrys dwl configuration: reel's scrolling columns (scroller.patch),
+ * with a gap only between columns and above the bar.
  * Colours: gruvbox (green #98971a, grey #a89984, red #cc241d)
- * Startup programs live in ~/.config/dwl/autostart.sh (run via dwl -s).
- * Built with the bar, bar-systray, simple_scratchpad, warpcursor,
- * cursortheme and attachbottom patches (new windows open on the right). */
+ * Startup programs live in ~/.config/dwl/autostart.sh (run via dwl -s). */
 
 /* Taken from https://github.com/djpohly/dwl/issues/466 */
 #define COLOR(hex)    { ((hex >> 24) & 0xFF) / 255.0f, \
@@ -14,6 +13,15 @@ static const int sloppyfocus               = 1;  /* focus follows mouse */
 static const int bypass_surface_visibility = 0;  /* 1 means idle inhibitors will disable idle tracking even if it's surface isn't visible  */
 static const unsigned int borderpx         = 5;  /* niri border width 5 */
 static const unsigned int snap             = 32; /* snap pixel */
+/* columns */
+static const int gappx_in                  = 10;  /* between columns */
+static const int gappx_left                = 0;   /* between the columns and each edge of the monitor */
+static const int gappx_top                 = 0;
+static const int gappx_right               = 0;
+static const int gappx_bottom              = 10;  /* above the bar */
+static const float colwidth                = 0.5f; /* new columns: half the monitor */
+static const float colwidths[]             = { 1.0f / 3, 0.5f, 2.0f / 3, 1.0f }; /* Super+W cycles */
+static const int centerfocused             = 0;   /* 1: the focused column is always centered */
 static const unsigned int systrayspacing   = 2;  /* gap between and around tray icons */
 static const int showsystray               = 1;  /* 0 means no systray */
 static const int showbar                   = 1;  /* 0 means no bar */
@@ -51,22 +59,13 @@ static const Rule rules[] = {
 	/* default/example rule: can be changed but cannot be eliminated; at least one rule must exist */
 };
 
-/* layout(s) */
-static const Layout layouts[] = {
-	/* symbol     arrange function */
-	{ "[]=",      tile },
-	{ "><>",      NULL },    /* no layout function means floating behavior */
-	{ "[M]",      monocle },
-};
-
-/* monitors: HDMI-A-1 on the left, DP-1 on the right. Two windows share a
- * monitor 50/50 (niri's default column width). Refresh rates are set with
- * wlr-randr in autostart.sh, since monitor rules can't set them. */
+/* monitors: HDMI-A-1 on the left, DP-1 on the right. Refresh rates are set
+ * with wlr-randr in autostart.sh, since monitor rules can't set them. */
 static const MonitorRule monrules[] = {
-	/* name        mfact  nmaster scale layout       rotate/reflect                x     y     tags */
-	{ "HDMI-A-1",  0.5f,  1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL,   0,    0,    1 << 1 }, /* left: tag 2 */
-	{ "DP-1",      0.5f,  1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL,   1920, 0,    1 << 0 }, /* right: tag 1 */
-	{ NULL,        0.5f,  1,      1,    &layouts[0], WL_OUTPUT_TRANSFORM_NORMAL,   -1,   -1,   0 },
+	/* name        scale rotate/reflect                x     y     tags */
+	{ "HDMI-A-1",  1,    WL_OUTPUT_TRANSFORM_NORMAL,   0,    0,    1 << 1 }, /* left: tag 2 */
+	{ "DP-1",      1,    WL_OUTPUT_TRANSFORM_NORMAL,   1920, 0,    1 << 0 }, /* right: tag 1 */
+	{ NULL,        1,    WL_OUTPUT_TRANSFORM_NORMAL,   -1,   -1,   0 },
 	/* default monitor rule: can be changed but cannot be eliminated; at least one monitor rule must exist */
 };
 
@@ -111,30 +110,6 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 /* helper for spawning shell commands in the pre dwm-5.0 fashion */
 #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
 
-/* niri maximize-column: switch the focused monitor between tile and monocle
- * (focused window fills the screen, the others stay open behind it) */
-static void
-togglemonocle(const Arg *arg)
-{
-	if (!selmon)
-		return;
-	setlayout(&(Arg){.v = selmon->lt[selmon->sellt] == &layouts[2]
-			? &layouts[0] : &layouts[2]});
-}
-
-/* send the focused window to the next monitor and follow it there
- * (focus and, with the warpcursor patch, the cursor) */
-static void
-tagmonfollow(const Arg *arg)
-{
-	Client *c = focustop(selmon);
-
-	if (!c)
-		return;
-	setmon(c, dirtomon(arg->i), 0);
-	focusclient(c, 1);
-}
-
 /* the focused monitor, kept up to date by autostart.sh from dwl's status */
 #define SELMON "\"$(cat \"$XDG_RUNTIME_DIR/dwl-selmon\" 2>/dev/null)\""
 
@@ -175,19 +150,27 @@ static const Key keys[] = {
 
 	{ MODKEY,                    XKB_KEY_q,           killclient,       {0} },
 
-	/* windows: next/previous in the tiling order; Super+Return swaps the
-	 * focused window with the main (left) one */
-	{ MODKEY,                    XKB_KEY_Left,        focusstack,       {.i = -1} },
-	{ MODKEY,                    XKB_KEY_Right,       focusstack,       {.i = +1} },
-	{ MODKEY,                    XKB_KEY_Return,      zoom,             {0} },
+	/* columns: focus left/right (the view scrolls to show it; past the end,
+	 * the monitor on that side), first/last, move the column left/right
+	 * (past the end, to the monitor on that side, focus following it),
+	 * width -10%/+10%, cycle 1/3, 1/2, 2/3, full, fill the monitor (again:
+	 * back), center it */
+	{ MODKEY,                    XKB_KEY_Left,        focuscolumn,      {.i = -1} },
+	{ MODKEY,                    XKB_KEY_Right,       focuscolumn,      {.i = +1} },
+	{ MODKEY,                    XKB_KEY_Home,        focuscolumn,      {.i = -2} },
+	{ MODKEY,                    XKB_KEY_End,         focuscolumn,      {.i = +2} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Left,        movecolumn,       {.i = -1} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Right,       movecolumn,       {.i = +1} },
+	{ MODKEY,                    XKB_KEY_minus,       setcolwidth,      {.f = -0.1f} },
+	{ MODKEY,                    XKB_KEY_equal,       setcolwidth,      {.f = +0.1f} },
+	{ MODKEY,                    XKB_KEY_w,           cyclecolwidth,    {0} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_F,           maximizecolumn,   {0} },
+	{ MODKEY,                    XKB_KEY_c,           centercolumn,     {0} },
 
-	/* monitors: focus, and send the focused window there (focus follows it) */
+	/* monitors: focus the one to the left/right directly */
 	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_Left,        focusmon,         {.i = WLR_DIRECTION_LEFT} },
 	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_Right,       focusmon,         {.i = WLR_DIRECTION_RIGHT} },
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Left,        tagmonfollow,     {.i = WLR_DIRECTION_LEFT} },
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Right,       tagmonfollow,     {.i = WLR_DIRECTION_RIGHT} },
 
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_F,           togglemonocle,    {0} },
 	{ MODKEY,                    XKB_KEY_f,           togglefullscreen, {0} },
 
 	/* scratchpad: send the focused window there / bring it back */
@@ -226,7 +209,10 @@ static const Button buttons[] = {
 	{ ClkTray,     0,      BTN_RIGHT,  traymenu,       {0} },
 };
 
-/* no scroll-wheel bindings (entries without a function are skipped) */
+/* Super+wheel (or a touchpad's sideways scroll) moves along the columns */
 static const Axis axes[] = {
-	{ 0, AxisUp, NULL, {0} },
+	{ MODKEY, AxisUp,    focuscolumn, {.i = -3} }, /* 3: stay on this monitor */
+	{ MODKEY, AxisDown,  focuscolumn, {.i = +3} },
+	{ MODKEY, AxisLeft,  focuscolumn, {.i = -3} },
+	{ MODKEY, AxisRight, focuscolumn, {.i = +3} },
 };

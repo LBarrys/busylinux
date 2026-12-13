@@ -82,6 +82,16 @@ logins allow it (`/etc/inittab`).
 | `alwayscenter` | floating windows open centred |
 | `monrule-tags` | a monitor rule sets the tag each monitor starts on |
 | `keybindings-first-layout` | bindings always use the first layout (US), so Super+T still works while Arabic is active |
+| `scroller` | [reel](#reel)'s scrolling columns, made from its source: the only layout |
+
+With `scroller`, dwl lays windows out as reel does (see [reel](#reel)):
+columns on a strip, a lone window filling the monitor, and the arrows
+crossing to the next monitor at the strip's end. Its gaps differ: 10 px
+between columns and above the bar, none at the left, top and right
+edges (`gappx_left`, `gappx_top`, `gappx_right`, `gappx_bottom`,
+`gappx_in` in `config.h`). `scroller.patch` is generated from
+`pkgs/reel/files/reel.c`, so a change to reel's layout is made there and
+the patch made again from it.
 
 The configuration is `pkgs/dwl/files/config.h`. Change it, then
 `doas tools/update.sh dwl`, and restart dwl.
@@ -97,15 +107,19 @@ The configuration is `pkgs/dwl/files/config.h`. Change it, then
 | Super+V | clipboard history (cclip, picked with fuzzel) |
 | Super+R | restart the bar's status text |
 | Super+Q | close the window |
-| Super+Left / Right | focus the previous / next window |
-| Super+Return | swap the focused window with the main one |
+| Super+Left / Right | focus the column to the left / right; past the strip's end, the monitor on that side |
+| Super+Home / End | focus the first / last column |
+| Super+Shift+Left / Right | move the column left / right; past the strip's end, to the monitor on that side |
+| Super+- / Super+= | the column 10% narrower / wider |
+| Super+W | the next column width: 1/3, 1/2, 2/3, full |
+| Super+C | centre the column |
 | Super+Ctrl+Left / Right | focus the monitor to the left / right |
-| Super+Shift+Left / Right | send the window to that monitor |
-| Super+F / Super+Shift+F | fullscreen / monocle |
+| Super+F / Super+Shift+F | fullscreen / the column fills the monitor (again: back) |
 | Super+S / Super+Shift+S | send to / show the scratchpad |
 | Super+1, 2 | view a tag; with Shift, move the window there; with Ctrl, toggle |
 | Super+P | `screenshot`: drag a region or click a monitor, Esc or right click cancels; saved in `~/Downloads` and copied to the clipboard |
-| Super+drag | move (left button), resize (right), float (middle) |
+| Super+drag | move (left button; a column dropped on another swaps with it), resize (right), float (middle) |
+| Super+wheel | focus the column to the left (up) or right (down) |
 | Ctrl+Alt+E | quit dwl |
 | Ctrl+Alt+F1-F12 | switch console |
 
@@ -122,6 +136,8 @@ programs just work.
 
 `pkgs/reel` is a scrolling compositor made from dwl: its source in
 `pkgs/reel/files/` is dwl 0.9 with the patches above applied, then changed.
+dwl now has the same layout through `scroller.patch`; reel differs in its
+name and in having gaps on every edge.
 It is installed beside dwl; to use it, start `reel` where you started `dwl`,
 with the same autostart:
 
@@ -145,7 +161,8 @@ your dwl one, plus these, changed then with `doas tools/update.sh reel`:
 
 | Setting | |
 |---|---|
-| `gappx_in`, `gappx_out` | gaps between columns, and around them (10 px) |
+| `gappx_in` | the gap between columns (10 px) |
+| `gappx_left`, `gappx_top`, `gappx_right`, `gappx_bottom` | the gaps at each edge of the monitor (10 px; `bottom` is above the bar) |
 | `borderpx` | border width (5 px) |
 | `colors` | bar and border colours: gruvbox, the focused window's border green |
 | `colwidth` | the width of new columns (0.5 of the monitor) |

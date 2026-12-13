@@ -1,8 +1,9 @@
 #!/bin/sh -e
-# In this order: the systray patch builds on the bar's.
+# In this order: the systray patch builds on the bar's, and scroller (reel's
+# columns) on all of them.
 for p in bar-0.9 bar-systray-0.9 simple_scratchpad-0.9 warpcursor-0.9 cursortheme-0.9 \
          attachbottom-0.9 droptiled-0.9 alwayscenter-0.9 monrule-tags-0.9 \
-         keybindings-first-layout; do
+         keybindings-first-layout scroller; do
     patch -p1 < "$p.patch"
 done
 # files/config.h is already in place; config.def.h only seeds a missing one.

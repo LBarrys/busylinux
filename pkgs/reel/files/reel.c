@@ -3087,6 +3087,10 @@ scratchpad_float_done:;
 	wlr_scene_node_reparent(&c->scene->node, layers[c->isfullscreen ||
 			(p && p->isfullscreen) ? LyrFS
 			: c->isfloating ? LyrFloat : LyrTile]);
+	/* a column that floats now is no longer cut at the monitor's edge,
+	 * and comes back onto the monitor if it was off it */
+	if (floating && !c->isfullscreen)
+		resize(c, c->geom, 0);
 	arrange(c->mon);
 	drawbars();
 }

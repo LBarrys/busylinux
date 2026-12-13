@@ -86,7 +86,7 @@ logins allow it (`/etc/inittab`).
 
 With `scroller`, dwl lays windows out as reel does (see [reel](#reel)):
 columns on a strip, a lone window filling the monitor, and the arrows
-crossing to the next monitor at the strip's end. Its gaps differ: 10 px
+crossing to the next monitor at the strip's end. Its gaps differ: 5 px
 between columns and above the bar, none at the left, top and right
 edges (`gappx_left`, `gappx_top`, `gappx_right`, `gappx_bottom`,
 `gappx_in` in `config.h`). `scroller.patch` is generated from

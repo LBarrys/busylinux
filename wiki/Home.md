@@ -12,7 +12,7 @@ wiki explains the rest.
 
 - [Installing](Installing.md): the build container, the installer, the first boot
 - [Updating](Updating.md): Alpine's packages, this repository's packages, `.apk-new` files, `doctor`
-- [Desktop](Desktop.md): dwl, PipeWire, devices, fonts, the clipboard, screen colour
+- [Desktop](Desktop.md): dwl and reel, PipeWire, devices, fonts, the clipboard, screen colour
 - [Steam and games](Steam-and-Games.md): the Arch tree, Proton, umu, MangoHud, gamescope, controllers
 - [Cloudflare WARP](Cloudflare-WARP.md): WireGuard without the official client
 - [Docker, Podman and ROCm](Docker-and-ROCm.md)
@@ -38,5 +38,5 @@ wiki explains the rest.
 | Boot | Limine on UEFI, no initramfs, root mounted by partition name |
 | Devices | mdevd, with libudev-zero for programs that want libudev |
 | Memory | mimalloc in secure mode for services and logins, zram swap |
-| Desktop | dwl (Wayland), PipeWire, seatd |
+| Desktop | dwl or reel (Wayland), PipeWire, seatd |
 | Games | Steam and Proton from an Arch Linux tree entered with bubblewrap |

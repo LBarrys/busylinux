@@ -155,7 +155,7 @@ check update      'b=$(apk list -I busylinux-init libudev-zero) && /root/busylin
 limit=90
 
 # Packages built here must bring their libraries: each program must load.
-send 'ok=0; apk add -q dwl@busylinux gammastep@busylinux pipemixer@busylinux cclip@busylinux lbsutils@busylinux busylinux-themes@busylinux >/tmp/desktop.log 2>&1 && ok=1; for t in themes/Colloid-Green-Dark-Gruvbox/gtk-3.0/gtk.css icons/Papirus-Gruvbox-Dark/16x16/places/folder.svg icons/Papirus-Gruvbox/48x48/places/folder.svg icons/Breeze-Gruvbox/cursors/left_ptr; do [ -e /usr/share/$t ] || { echo "$t: missing"; ok=0; }; done; for b in dwl gammastep pipemixer cclip cclipd file-manager viewer extract screenshot; do if ldd /usr/bin/$b 2>&1 | grep -qi error; then echo "$b: libraries missing"; ok=0; fi; done; [ "$ok" = 1 ] && printf "CHECK-%s\\n" desktop || tail -n 5 /tmp/desktop.log'
+send 'ok=0; apk add -q dwl@busylinux reel@busylinux gammastep@busylinux pipemixer@busylinux cclip@busylinux lbsutils@busylinux busylinux-themes@busylinux >/tmp/desktop.log 2>&1 && ok=1; for t in themes/Colloid-Green-Dark-Gruvbox/gtk-3.0/gtk.css icons/Papirus-Gruvbox-Dark/16x16/places/folder.svg icons/Papirus-Gruvbox/48x48/places/folder.svg icons/Breeze-Gruvbox/cursors/left_ptr; do [ -e /usr/share/$t ] || { echo "$t: missing"; ok=0; }; done; for b in dwl reel gammastep pipemixer cclip cclipd file-manager viewer extract screenshot; do if ldd /usr/bin/$b 2>&1 | grep -qi error; then echo "$b: libraries missing"; ok=0; fi; done; [ "$ok" = 1 ] && printf "CHECK-%s\\n" desktop || tail -n 5 /tmp/desktop.log'
 wait_for 'CHECK-desktop$' 600 || fail "desktop packages load"
 pass "desktop packages load"
 
@@ -163,6 +163,8 @@ pass "desktop packages load"
 # bus for the systray, and a font for the bar; it must stay up and serve Wayland.
 limit=300
 check dwl         'apk add -q dbus font-dejavu "!dbus-daemon-launch-helper" >/dev/null 2>&1 && mkdir -p -m 700 /tmp/xdg && (XDG_RUNTIME_DIR=/tmp/xdg WLR_BACKENDS=headless WLR_RENDERER=pixman dbus-run-session -- dwl >/tmp/dwl.log 2>&1 &) && sleep 10 && pidof dwl >/dev/null && ls /tmp/xdg/wayland-* >/dev/null && kill $(pidof dwl) || { tail -n 20 /tmp/dwl.log; false; }'
+# reel the same way, and it must leave cleanly on SIGTERM.
+check reel        'mkdir -p -m 700 /tmp/xdg-reel && (XDG_RUNTIME_DIR=/tmp/xdg-reel WLR_BACKENDS=headless WLR_RENDERER=pixman dbus-run-session -- sh -c "reel; echo exit=\$? >/tmp/reel.exit" >/tmp/reel.log 2>&1 &) && sleep 10 && pidof reel >/dev/null && ls /tmp/xdg-reel/wayland-* >/dev/null && kill $(pidof reel) && sleep 3 && grep -q "^exit=0$" /tmp/reel.exit || { tail -n 20 /tmp/reel.log; cat /tmp/reel.exit; false; }'
 limit=90
 # claude-box as a normal user, on this kernel: confined to its directory, with
 # bash as SHELL; with -i, apk add into its own system and not this one.

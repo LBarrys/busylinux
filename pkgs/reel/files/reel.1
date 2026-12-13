@@ -1,0 +1,138 @@
+.Dd December 13, 2026
+.Dt REEL 1
+.Os
+.Sh NAME
+.Nm reel
+.Nd scrolling Wayland compositor
+.Sh SYNOPSIS
+.Nm
+.Op Fl v
+.Op Fl d
+.Op Fl s Ar startup command
+.Sh DESCRIPTION
+.Nm
+is a Wayland compositor based on wlroots, forked from
+.Xr dwl 1 .
+It has one layout: the tiled windows on a monitor are columns on a strip
+as tall as the screen, and the monitor shows part of the strip.
+Focusing a column that is not fully on screen scrolls the strip to it;
+focus that follows the mouse does not scroll.
+New windows open right of the focused column, half the monitor wide.
+Floating and fullscreen windows are not columns.
+It draws gaps around the columns, a border around each window, and a bar
+with the tags, the focused column's place on the strip
+.Pq Dq 2/5 ,
+the status text and a system tray.
+.Pp
+When given the
+.Fl v
+option,
+.Nm
+writes its name and version to standard error and exits unsuccessfully.
+.Pp
+When given the
+.Fl d
+option,
+.Nm
+enables full wlroots logging, including debug information.
+.Pp
+When given the
+.Fl s
+option,
+.Nm
+starts a shell process running
+.Ar command
+when starting.
+When stopping, it sends
+.Dv SIGTERM
+to the child process group and waits for it to exit.
+.Pp
+Standard input is the bar's status text: each line replaces it.
+.Pp
+.Nm
+is configured by editing
+.Pa config.h
+and building it again: gaps, border width, colors, fonts, column widths,
+monitors and bindings.
+The bindings in this build are:
+.Bl -tag -width 22n -offset indent -compact
+.It Mod-Left / Mod-Right
+Focus the column to the left / right.
+.It Mod-Home / Mod-End
+Focus the first / last column.
+.It Mod-Alt-Left / Mod-Alt-Right
+Move the column left / right.
+.It Mod-minus / Mod-equal
+Make the column 10% narrower / wider.
+.It Mod-w
+Cycle the column's width: 1/3, 1/2, 2/3, full.
+.It Mod-Shift-f
+Make the column fill the monitor, or go back to its width.
+.It Mod-c
+Center the column.
+.It Mod-f
+Toggle fullscreen.
+.It Mod-q
+Close the window.
+.It Mod-[12]
+Show a tag.
+.It Mod-Shift-[12]
+Move the window to a tag.
+.It Mod-Ctrl-Left / Mod-Ctrl-Right
+Focus the monitor to the left / right.
+.It Mod-Shift-Left / Mod-Shift-Right
+Move the window to that monitor and follow it.
+.It Mod-s / Mod-Shift-s
+Hide the window in the scratchpad / show it again.
+.It Ctrl-Alt-e
+Quit
+.Nm .
+.El
+.Ss Mouse commands
+.Bl -tag -width 22n -offset indent -compact
+.It Mod-wheel
+Focus the column to the left (up) or right (down).
+.It Mod-Button1
+Move the window while dragging; a column dropped on another swaps places
+with it.
+.It Mod-Button2
+Toggle the window between floating and a column.
+.It Mod-Button3
+Resize the window while dragging; it floats.
+.El
+.Sh STATUS INFORMATION
+.Nm
+writes its status to standard output, or, with
+.Fl s ,
+to the standard input of the startup command, as
+.Xr dwl 1
+does: lines of
+.Ar monitor component data ,
+with the components
+.Em title ,
+.Em appid ,
+.Em fullscreen ,
+.Em floating ,
+.Em selmon ,
+.Em tags
+and
+.Em layout ,
+which is the focused column's place on the strip, like
+.Dq 2/5 .
+.Sh ENVIRONMENT
+These environment variables are used by
+.Nm :
+.Bl -tag -width XDG_RUNTIME_DIR
+.It Ev XDG_RUNTIME_DIR
+A directory where temporary user files, such as the Wayland socket,
+are stored.
+.It Ev XCURSOR_THEME , XCURSOR_SIZE
+The cursor theme and size, set from
+.Pa config.h
+for the programs
+.Nm
+starts.
+.El
+.Sh SEE ALSO
+.Xr dwl 1 ,
+.Xr foot 1

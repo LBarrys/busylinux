@@ -57,7 +57,8 @@ succeed:
   its module and node
 - `update.sh` rebuilds two recipes in its build root, leaves no build tools,
   and reports the `.apk-new` it caused; `doctor` warns about it and nothing else
-- the desktop packages install with every library found, and dwl starts headless
+- the desktop packages install with every library found, and dwl and reel start
+  headless; reel also quits cleanly
 - `claude-box` confines a user to its directory, and with `-i` installs into its own system
 - the kernel is locked down; apk's hook kept snapshots, which `rollback` reads
 - a hotplugged USB stick is mounted under `/media` for `plugdev`, written to as a

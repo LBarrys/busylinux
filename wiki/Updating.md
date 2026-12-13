@@ -27,7 +27,7 @@ doas apk update
 
 ## This repository's packages
 
-`linux-busylinux`, `busylinux-init`, `libudev-zero`, `nftables`, `dwl`,
+`linux-busylinux`, `busylinux-init`, `libudev-zero`, `nftables`, `dwl`, `reel`,
 `gammastep`, `pipemixer`, `cclip`, `busylinux-fonts`, `busylinux-themes`, `busybox-runit`, `claude-code`, `lbsutils` and `firefox` come from `pkgs/`. They are
 **pinned**: `/etc/apk/world` names them as `NAME@busylinux`, and the
 `@busylinux` repository is the local one at `/var/lib/busylinux/repo`. So

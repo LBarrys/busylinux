@@ -15,7 +15,10 @@ static const unsigned int borderpx         = 5;  /* niri border width 5 */
 static const unsigned int snap             = 32; /* snap pixel */
 /* columns */
 static const int gappx_in                  = 10;  /* between columns */
-static const int gappx_out                 = 10;  /* between columns and the monitor's edges */
+static const int gappx_left                = 10;  /* between the columns and each edge of the monitor */
+static const int gappx_top                 = 10;
+static const int gappx_right               = 10;
+static const int gappx_bottom              = 10;  /* above the bar */
 static const float colwidth                = 0.5f; /* new columns: half the monitor */
 static const float colwidths[]             = { 1.0f / 3, 0.5f, 2.0f / 3, 1.0f }; /* Super+W cycles */
 static const int centerfocused             = 0;   /* 1: the focused column is always centered */

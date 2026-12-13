@@ -137,8 +137,7 @@ See [Updating](Updating.md) for how that works.
 | `libudev-zero` | Alpine's, plus a patch that makes sound cards visible to PipeWire |
 | `nftables` | without GNU GMP and Readline |
 | `busybox-runit` | runit's `runsvdir`, `runsv`, `sv`, `svlogd` and `chpst` from BusyBox (one 94 KB binary), in place of Alpine's `runit`; Alpine's BusyBox has none of them |
-| `dwl` | patches and `config.h` are compiled in; `scroller.patch` gives it reel's scrolling columns |
-| `reel` | a scrolling compositor made from dwl and its patches; its whole source is in `files/`, see [Desktop](Desktop.md#reel) |
+| `dwl` | patches and `config.h` are compiled in; `scroller.patch` gives it scrolling columns |
 | `gammastep` | Wayland-only, without GeoClue, GUI or translations |
 | `pipemixer`, `cclip` | not in Alpine |
 | `lbsutils` | this repository's own programs: `file-manager` (terminal file manager, libc only), `viewer` (PDF and image viewer speaking Wayland directly, MuPDF only), `extract` (zip, 7z, rar and tar extractor, libarchive only) and `screenshot` (screenshots, zlib only) |

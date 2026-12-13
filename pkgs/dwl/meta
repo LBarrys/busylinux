@@ -1,7 +1,7 @@
 version=0.9
 # Above the 0.9-r17 built by hand, so apk prefers this build.
 release=103
-desc="dwm for Wayland, with reel's scrolling columns, bar, systray, scratchpad and other patches and this config.h"
+desc="dwm for Wayland, with scrolling columns, bar, systray, scratchpad and other patches and this config.h"
 url=https://codeberg.org/dwl/dwl
 license=GPL-3.0-only
 depends="xwayland"

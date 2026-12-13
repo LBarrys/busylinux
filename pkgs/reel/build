@@ -1,5 +1,0 @@
-#!/bin/sh -e
-# reel's source is files/: dwl 0.9 with this repository's dwl patches applied,
-# then turned into a scrolling compositor (see wiki/Desktop.md#reel).
-make VERSION="$2" PREFIX=/usr XWAYLAND=-DXWAYLAND XLIBS="xcb xcb-icccm"
-make DESTDIR="$1" PREFIX=/usr install

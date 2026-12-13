@@ -107,19 +107,6 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 /* helper for spawning shell commands in the pre dwm-5.0 fashion */
 #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
 
-/* send the focused window to the next monitor and follow it there
- * (focus and, with the warpcursor patch, the cursor) */
-static void
-tagmonfollow(const Arg *arg)
-{
-	Client *c = focustop(selmon);
-
-	if (!c)
-		return;
-	setmon(c, dirtomon(arg->i), 0);
-	focusclient(c, 1);
-}
-
 /* the focused monitor, kept up to date by autostart.sh from dwl's status */
 #define SELMON "\"$(cat \"$XDG_RUNTIME_DIR/dwl-selmon\" 2>/dev/null)\""
 
@@ -160,26 +147,26 @@ static const Key keys[] = {
 
 	{ MODKEY,                    XKB_KEY_q,           killclient,       {0} },
 
-	/* columns: focus left/right (the view scrolls to show it), first/last,
-	 * move the column left/right, width -10%/+10%, cycle 1/3, 1/2, 2/3, full,
-	 * fill the monitor (again: back), center it */
+	/* columns: focus left/right (the view scrolls to show it; past the end,
+	 * the monitor on that side), first/last, move the column left/right
+	 * (past the end, to the monitor on that side, focus following it),
+	 * width -10%/+10%, cycle 1/3, 1/2, 2/3, full, fill the monitor (again:
+	 * back), center it */
 	{ MODKEY,                    XKB_KEY_Left,        focuscolumn,      {.i = -1} },
 	{ MODKEY,                    XKB_KEY_Right,       focuscolumn,      {.i = +1} },
 	{ MODKEY,                    XKB_KEY_Home,        focuscolumn,      {.i = -2} },
 	{ MODKEY,                    XKB_KEY_End,         focuscolumn,      {.i = +2} },
-	{ MODKEY|WLR_MODIFIER_ALT,   XKB_KEY_Left,        movecolumn,       {.i = -1} },
-	{ MODKEY|WLR_MODIFIER_ALT,   XKB_KEY_Right,       movecolumn,       {.i = +1} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Left,        movecolumn,       {.i = -1} },
+	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Right,       movecolumn,       {.i = +1} },
 	{ MODKEY,                    XKB_KEY_minus,       setcolwidth,      {.f = -0.1f} },
 	{ MODKEY,                    XKB_KEY_equal,       setcolwidth,      {.f = +0.1f} },
 	{ MODKEY,                    XKB_KEY_w,           cyclecolwidth,    {0} },
 	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_F,           maximizecolumn,   {0} },
 	{ MODKEY,                    XKB_KEY_c,           centercolumn,     {0} },
 
-	/* monitors: focus, and send the focused window there (focus follows it) */
+	/* monitors: focus the one to the left/right directly */
 	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_Left,        focusmon,         {.i = WLR_DIRECTION_LEFT} },
 	{ MODKEY|WLR_MODIFIER_CTRL,  XKB_KEY_Right,       focusmon,         {.i = WLR_DIRECTION_RIGHT} },
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Left,        tagmonfollow,     {.i = WLR_DIRECTION_LEFT} },
-	{ MODKEY|WLR_MODIFIER_SHIFT, XKB_KEY_Right,       tagmonfollow,     {.i = WLR_DIRECTION_RIGHT} },
 
 	{ MODKEY,                    XKB_KEY_f,           togglefullscreen, {0} },
 
@@ -221,8 +208,8 @@ static const Button buttons[] = {
 
 /* Super+wheel (or a touchpad's sideways scroll) moves along the columns */
 static const Axis axes[] = {
-	{ MODKEY, AxisUp,    focuscolumn, {.i = -1} },
-	{ MODKEY, AxisDown,  focuscolumn, {.i = +1} },
-	{ MODKEY, AxisLeft,  focuscolumn, {.i = -1} },
-	{ MODKEY, AxisRight, focuscolumn, {.i = +1} },
+	{ MODKEY, AxisUp,    focuscolumn, {.i = -3} }, /* 3: stay on this monitor */
+	{ MODKEY, AxisDown,  focuscolumn, {.i = +3} },
+	{ MODKEY, AxisLeft,  focuscolumn, {.i = -3} },
+	{ MODKEY, AxisRight, focuscolumn, {.i = +3} },
 };

@@ -158,6 +158,57 @@
       "Enabled": false,
       "Locked": true
     },
+    "3rdparty": {
+      "Extensions": {
+        "uBlock0@raymondhill.net": {
+          "userSettings": [
+            ["advancedUserEnabled", "true"],
+            ["uiAccentCustom", "true"],
+            ["uiAccentCustom0", "#98971a"],
+            ["popupPanelSections", "31"]
+          ],
+          "advancedSettings": [
+            ["userResourcesLocation", "https://raw.githubusercontent.com/ryanbr/TwitchAdSolutions/master/vaft/vaft-ublock-origin.js"]
+          ],
+          "toOverwrite": {
+            "filterLists": [
+              "user-filters",
+              "ublock-filters",
+              "ublock-badware",
+              "ublock-privacy",
+              "ublock-quick-fixes",
+              "ublock-unbreak",
+              "easylist",
+              "adguard-generic",
+              "easyprivacy",
+              "adguard-spyware-url",
+              "block-lan",
+              "urlhaus-1",
+              "curben-phishing",
+              "plowe-0",
+              "dpollock-0",
+              "fanboy-cookiemonster",
+              "ublock-cookies-easylist",
+              "adguard-cookies",
+              "ublock-cookies-adguard",
+              "fanboy-social",
+              "adguard-social",
+              "fanboy-thirdparty_social",
+              "ublock-annoyances",
+              "ara-0",
+              "https://raw.githubusercontent.com/DandelionSprout/adfilt/master/LegitimateURLShortener.txt",
+              "https://raw.githubusercontent.com/yokoffing/filterlists/main/privacy_essentials.txt",
+              "https://raw.githubusercontent.com/yokoffing/filterlists/main/click2load.txt",
+              "https://raw.githubusercontent.com/DandelionSprout/adfilt/master/ClearURLs for uBo/clear_urls_uboified.txt",
+              "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.mini.txt"
+            ],
+            "trustedSiteDirectives": [
+              "moz-extension-scheme"
+            ]
+          }
+        }
+      }
+    },
     "Extensions": {
       "Install": [
         "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi",

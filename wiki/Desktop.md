@@ -207,6 +207,15 @@ programs just work.
   its fixes for Twitch's changes arrive with uBO's updates. It is code run in
   Twitch's pages, so whatever lands in that repository runs there too; to
   freeze it, put a commit hash in place of `master`.
+- **After a change to uBO's lists in `policies.json`**: uBO keeps them only
+  from its second start, as it reads the policy from a copy saved at the
+  start before. Even then the dashboard and blocking keep the old lists,
+  because uBO starts from a compiled cache of them that only a change to My
+  filters clears. To clear it: in My filters add a line `! rebuild`, click
+  Apply changes, and restart Firefox; the policy puts My filters back, which
+  rebuilds the cache from the new lists. The first start is slower while
+  they download. Firefox reads `/etc/firefox/policies/policies.json` in
+  place of this package's, if that file exists, so keep none there.
 - **uBlock Origin's medium mode, by hand**: blocking other sites' scripts and
   frames everywhere makes pages load faster and lets much less tracking
   through, but breaks pages now and then. It is not in the policy, which

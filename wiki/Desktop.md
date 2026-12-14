@@ -193,6 +193,12 @@ programs just work.
   `about:config`. `files/policies.json` is installed to
   `/usr/lib/firefox/distribution/`. `files/busylinux.js` comes first, with
   Alpine's defaults (locale from `LANG`, system dictionaries).
+- **uBlock Origin set up by policy**: `policies.json` installs it and, under
+  `3rdparty`, sets its filter lists (the stock ones, URL tracking, cookie
+  notices, social, annoyances, Arabic, and DandelionSprout's, yokoffing's
+  and HaGeZi's), its settings and the Twitch scriptlets. uBO applies them at
+  every start, so a list ticked or unticked in its dashboard comes back as
+  set here after a restart: change `policies.json` instead.
 - **Built for this CPU**: `-O3 -march=znver4` for C and C++, Rust at
   `opt-level=3` with `target-cpu=znver4` and Firefox's Rust SIMD code. The
   package only runs on Zen 4 (the 7800X3D); on another CPU it crashes with an

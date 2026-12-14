@@ -168,7 +168,7 @@
             ["popupPanelSections", "31"]
           ],
           "advancedSettings": [
-            ["userResourcesLocation", "https://raw.githubusercontent.com/ryanbr/TwitchAdSolutions/0fbb1a9593b662f32078b5178fc21b171a4ab974/vaft/vaft-ublock-origin.js"]
+            ["userResourcesLocation", "https://raw.githubusercontent.com/ryanbr/TwitchAdSolutions/master/vaft/vaft-ublock-origin.js"]
           ],
           "toOverwrite": {
             "filters": [

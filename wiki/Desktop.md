@@ -202,10 +202,11 @@ programs just work.
   a restart: change `policies.json` instead. My rules (below) is yours.
   Twitch ads are removed by TwitchAdSolutions' `vaft` scriptlet: My filters
   has `twitch.tv##+js(twitch-videoad)`, and `userResourcesLocation` points at
-  one fixed commit of the script, so it cannot change under you. When Twitch
-  ads come back, put the newest commit of
-  [ryanbr/TwitchAdSolutions](https://github.com/ryanbr/TwitchAdSolutions)
-  in its place (`git ls-remote https://github.com/ryanbr/TwitchAdSolutions HEAD`).
+  the script on the `master` branch of
+  [ryanbr/TwitchAdSolutions](https://github.com/ryanbr/TwitchAdSolutions), so
+  its fixes for Twitch's changes arrive with uBO's updates. It is code run in
+  Twitch's pages, so whatever lands in that repository runs there too; to
+  freeze it, put a commit hash in place of `master`.
 - **uBlock Origin's medium mode, by hand**: blocking other sites' scripts and
   frames everywhere makes pages load faster and lets much less tracking
   through, but breaks pages now and then. It is not in the policy, which

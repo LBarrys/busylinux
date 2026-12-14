@@ -195,10 +195,37 @@ programs just work.
   Alpine's defaults (locale from `LANG`, system dictionaries).
 - **uBlock Origin set up by policy**: `policies.json` installs it and, under
   `3rdparty`, sets its filter lists (the stock ones, URL tracking, cookie
-  notices, social, annoyances, Arabic, and DandelionSprout's, yokoffing's
-  and HaGeZi's), its settings and the Twitch scriptlets. uBO applies them at
-  every start, so a list ticked or unticked in its dashboard comes back as
-  set here after a restart: change `policies.json` instead.
+  notices, social, annoyances and AI widgets, Arabic, malware and phishing,
+  and DandelionSprout's, yokoffing's and HaGeZi's), its settings, and My
+  filters. uBO applies them at every start, so a list ticked or unticked in
+  its dashboard, or a line added to My filters, comes back as set here after
+  a restart: change `policies.json` instead. My rules (below) is yours.
+  Twitch ads are removed by TwitchAdSolutions' `vaft` scriptlet: My filters
+  has `twitch.tv##+js(twitch-videoad)`, and `userResourcesLocation` points at
+  one fixed commit of the script, so it cannot change under you. When Twitch
+  ads come back, put the newest commit of
+  [ryanbr/TwitchAdSolutions](https://github.com/ryanbr/TwitchAdSolutions)
+  in its place (`git ls-remote https://github.com/ryanbr/TwitchAdSolutions HEAD`).
+- **uBlock Origin's medium mode, by hand**: blocking other sites' scripts and
+  frames everywhere makes pages load faster and lets much less tracking
+  through, but breaks pages now and then. It is not in the policy, which
+  would wipe your fixes at every start. In uBO's dashboard, My rules, add
+  these on the right and click Save, then Commit:
+
+  ```
+  * * 3p-script block
+  * * 3p-frame block
+  * challenges.cloudflare.com * noop
+  * www.google.com * noop
+  * www.gstatic.com * noop
+  x.com twitter.com * noop
+  twitter.com x.com * noop
+  ```
+
+  The first two are medium mode; the rest let CAPTCHAs and X work. When a
+  site breaks, open uBO's popup there, click the left (grey) half of the
+  3rd-party scripts (or frames) cell, reload, and click the padlock to keep it. For
+  frames only (fewer breakages), add just `* * 3p-frame block`.
 - **Built for this CPU**: `-O3 -march=znver4` for C and C++, Rust at
   `opt-level=3` with `target-cpu=znver4` and Firefox's Rust SIMD code. The
   package only runs on Zen 4 (the 7800X3D); on another CPU it crashes with an

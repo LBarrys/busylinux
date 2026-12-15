@@ -12,7 +12,7 @@ On pushes to `main`, pull requests, and by hand.
   recipe's `build`, and the shell scripts in `busylinux-init`.
 - **nftables**: `nft -c -f` checks the ruleset parses.
 - **Kernel signature**: runs `.github/kernel-bump.sh`, which checks that the
-  newest kernel of the series is signed correctly (and would move the recipe to it).
+  newest stable kernel is signed correctly (and would move the recipe to it).
 
 ### build
 
@@ -48,7 +48,8 @@ succeed:
 - no GMP or Readline; syslog works
 - zram swap; the tty logins' realtime and file limits
 - mimalloc in services and the shell
-- IPv6 privacy; Landlock and MGLRU are on
+- IPv6 privacy; Landlock and MGLRU are on, with `min_ttl_ms` 1000
+- BORE is on; TCP uses BBR, with `fq` as the default queue
 - sched_ext: off at boot; `scx_simple` starts through the `scx` service and stops again
 - the packages are pinned
 - **fail closed**: flushing the ruleset keeps DHCP down; reloading brings it back
@@ -71,11 +72,13 @@ succeed:
 
 Every Monday, `kernel-bump.sh`:
 
-1. asks kernel.org for the newest release of the recipe's series (6.18);
+1. asks kernel.org for its newest stable release (`latest_stable`);
 2. downloads it and its signature, and **checks it with `gpgv`** against Linus
    Torvalds' and Greg Kroah-Hartman's keys, fetched from kernel.org's WKD,
    accepting only their fingerprints;
-3. updates `meta`, `sources` and `sha256sums`.
+3. updates `meta`, `sources` and `sha256sums`, and warns in the log when the
+   release starts a new series: the [BORE patch](Hardware-and-Kernel.md#bore)
+   must then be replaced with the one for it, or the build stops at `patch`.
 
 The workflow then opens a pull request on a `kernel-VERSION` branch and
 starts CI on it. It first deletes the `kernel-*` branches whose pull requests

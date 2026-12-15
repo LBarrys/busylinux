@@ -71,6 +71,14 @@ That is not a system-wide guarantee: a program started without that environment
 uses musl's allocator. setuid programs always do, by design. The cost is
 memory, see [Boot and init](Boot-and-Init.md#memory-mimalloc).
 
+## The stable kernel, not LTS
+
+A long-term kernel changes little, but its amdgpu and sched_ext code age with
+it, and one machine with a current GPU gains more from new drivers than it
+loses to a new series every few months. The weekly bump follows kernel.org's
+stable releases, and the boot test and the guard lists catch what a new
+series breaks.
+
 ## sched_ext, in C
 
 sched_ext is in the kernel so the scheduler can be tried and swapped without

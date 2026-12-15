@@ -78,14 +78,15 @@ for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd; do
 done
 [ -n "$ovmf" ] || { echo "boot-test: no OVMF firmware" >&2; exit 1; }
 cp "${ovmf%CODE*}VARS${ovmf#*CODE}" "$work/vars.fd"
-accel=tcg
-[ -w /dev/kvm ] && accel=kvm
+# The kernel is built for Zen 4: offer the guest every instruction there is.
+accel=tcg cpu=max
+[ -w /dev/kvm ] && accel=kvm cpu=host
 truncate -s 64M "$work/usb.img"
 mkfs.vfat -n BLTEST "$work/usb.img" > /dev/null
 mkfifo "$work/serial.in" "$work/serial.out" "$work/mon.in" "$work/mon.out"
 : > "$log"
 qemu-system-x86_64 -nodefaults -display none -no-reboot \
-    -machine q35,accel=$accel -m 1G -smp 2 \
+    -machine q35,accel=$accel -cpu $cpu -m 1G -smp 2 \
     -drive if=pflash,format=raw,readonly=on,file="$ovmf" \
     -drive if=pflash,format=raw,file="$work/vars.fd" \
     -drive file="$work/disk.img",format=raw,if=virtio \
@@ -131,6 +132,9 @@ check mmap-min    '[ "$(cat /proc/sys/vm/mmap_min_addr)" = 65536 ]'
 check ipv6-privacy '[ "$(cat /proc/sys/net/ipv6/conf/eth0/addr_gen_mode)" = 3 ] && [ "$(cat /proc/sys/net/ipv6/conf/eth0/use_tempaddr)" = 2 ]'
 check landlock    'dmesg | grep -q "landlock: Up and running"'
 check mglru       '[ "$(cat /sys/kernel/mm/lru_gen/enabled)" != 0x0000 ]'
+check mglru-ttl   '[ "$(cat /sys/kernel/mm/lru_gen/min_ttl_ms)" = 1000 ]'
+check bore        '[ "$(cat /proc/sys/kernel/sched_bore)" = 1 ]'
+check bbr         '[ "$(cat /proc/sys/net/ipv4/tcp_congestion_control)" = bbr ] && [ "$(cat /proc/sys/net/core/default_qdisc)" = fq ]'
 # sched_ext: off by default; the scx service runs what /etc/scx.conf names
 # and stops it again; the config is put back as it was, so apk sees no edit.
 check sched-ext   'c=/etc/scx.conf st=/sys/kernel/sched_ext/state ok=0; [ "$(cat $st)" = disabled ] && cp $c /tmp/scx.conf && sed -i "s/^SCHEDULER=.*/SCHEDULER=scx_simple/" $c && sv restart /etc/service/scx >/dev/null && for i in $(seq 30); do [ "$(cat $st)" = enabled ] && break; sleep 1; done; [ "$(cat /sys/kernel/sched_ext/root/ops 2>/dev/null)" = simple ] && ok=1; grep scx /var/log/messages | tail -n 5; cp /tmp/scx.conf $c; sv restart /etc/service/scx >/dev/null; for i in $(seq 10); do [ "$(cat $st)" = disabled ] && break; sleep 1; done; [ "$ok" = 1 ] && [ "$(cat $st)" = disabled ]'

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Points pkgs/linux-busylinux at the newest release of its series, after
+# Points pkgs/linux-busylinux at kernel.org's newest stable release, after
 # checking the tarball's signature by Linus Torvalds or Greg Kroah-Hartman,
 # whose keys are in .github/kernel-keys.gpg (from kernel.org's key directory;
 # GitHub's runners often cannot reach that host).
@@ -11,11 +11,9 @@ get() { curl -fsS --connect-timeout 30 --retry 5 --retry-delay 20 --retry-all-er
 
 R=pkgs/linux-busylinux
 old=$(sed -n 's/^version=//p' $R/meta)
-series=$(echo "$old" | cut -d. -f1,2)
-new=$(get https://www.kernel.org/releases.json |
-      sed -n "s/.*\"version\": *\"\($(echo "$series" | sed 's/\./\\./g')\(\.[0-9]*\)\{0,1\}\)\".*/\1/p" |
-      head -1)
-[ -n "$new" ] || { echo "kernel.org no longer lists $series" >&2; exit 1; }
+new=$(get https://www.kernel.org/releases.json | tr -d '\n' |
+      sed -n 's/.*"latest_stable": *{ *"version": *"\([0-9.]*\)".*/\1/p')
+[ -n "$new" ] || { echo "kernel.org lists no stable release" >&2; exit 1; }
 [ "$new" != "$old" ] || exit 0
 
 url=https://cdn.kernel.org/pub/linux/kernel/v${new%%.*}.x/linux-$new
@@ -33,3 +31,7 @@ sed -i "s/^version=.*/version=$new/; s/^release=.*/release=0/" $R/meta
 echo "$url.tar.xz" > $R/sources
 echo "$(sha256sum "$tmp/linux.tar.xz" | cut -d' ' -f1)  linux-$new.tar.xz" > $R/sha256sums
 echo "$new"
+# A new series needs BORE's patch for it, from the address in its header.
+series=$(echo "$new" | cut -d. -f1,2)
+[ "$series" = "$(echo "$old" | cut -d. -f1,2)" ] ||
+    echo "new series $series: replace $R/files/bore.patch" >&2

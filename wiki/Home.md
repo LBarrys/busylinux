@@ -34,7 +34,7 @@ wiki explains the rest.
 |---|---|
 | Base | Alpine Linux edge, musl, apk-tools 3 |
 | Init | BusyBox `init`, `rcS`/`rcK` shell scripts, BusyBox's runit tools for services |
-| Kernel | Linux LTS (6.18), `tinyconfig` plus a fragment, modules signed and enforced |
+| Kernel | Linux stable (7.3) with BORE, Clang ThinLTO for Zen 4, `tinyconfig` plus a fragment, modules signed and enforced |
 | Boot | Limine on UEFI, no initramfs, root mounted by partition name |
 | Devices | mdevd, with libudev-zero for programs that want libudev |
 | Memory | mimalloc in secure mode for services and logins, zram swap |

@@ -76,6 +76,9 @@ install -Dm644 .config "$1/boot/config-$release"
 
 # scx_simple, a sched_ext scheduler, from this kernel's BTF, so it matches it.
 # (scx_flatcg from the same folder stalled tasks in testing.)
-make -s -C tools/sched_ext scx_simple
+# Without LLVM=1, which links it with ld.lld and glibc's loader, not musl's.
+(unset LLVM KCFLAGS; make -s -C tools/sched_ext scx_simple)
+readelf -l tools/sched_ext/build/bin/scx_simple | grep -q 'interpreter: /lib/ld-musl' ||
+    { echo 'scx_simple: not linked against musl' >&2; exit 1; }
 install -Dm755 tools/sched_ext/build/bin/scx_simple "$1/usr/sbin/scx_simple"
 strip -s "$1/usr/sbin/scx_simple"

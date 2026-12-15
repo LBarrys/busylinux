@@ -63,6 +63,17 @@ which unpacks faster at boot than `tinyconfig`'s xz.
   - all CPU mitigations, with retpolines, SRSO and straight-line speculation (`MITIGATION_SLS`)
   - stack protector strong, `FORTIFY_SOURCE`, hardened usercopy, `VMAP_STACK`
   - allocator hardening: random freelists (`SLAB_FREELIST_RANDOM`, `SLAB_FREELIST_HARDENED`), kmalloc caches partitioned by the allocated type (`KMALLOC_PARTITION_CACHES`, typed with Clang), a shuffled page allocator, memory zeroed on allocation and on freeing (`INIT_ON_ALLOC_DEFAULT_ON`, `INIT_ON_FREE_DEFAULT_ON`). Wiping freed memory costs a little speed; `init_on_free=0` on the kernel command line turns it off
+  - **kCFI** (`CFI`, Clang's Control-Flow Integrity): every indirect call checks
+    a hash of its target's type, stored before the function, against the type
+    the caller expects. A memory bug that overwrites a function pointer can
+    then only lead to a function of the same type, not to any code the
+    attacker likes. It guards calls, not returns. For now it is **permissive**
+    (`CFI_PERMISSIVE`): a mismatch is logged as `CFI failure at ...` with a
+    warning, and the kernel goes on. `tools/doctor` reports any; the boot test
+    fails on one. Once it has run clean on this machine for a while (amdgpu
+    is the likeliest to trip it, and QEMU does not load it), take
+    `CONFIG_CFI_PERMISSIVE=y` out of the fragment and a mismatch stops the
+    kernel instead
   - checked linked lists (`LIST_HARDENED`), and registers cleared on return from each function (`ZERO_CALL_USED_REGS`)
   - a randomised kernel stack offset on every system call
   - `BUG_ON_DATA_CORRUPTION`, `SCHED_STACK_END_CHECK`

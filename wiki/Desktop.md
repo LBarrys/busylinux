@@ -51,7 +51,7 @@ The installer already put your user in `video input audio seat`.
 Log in on tty1 and run:
 
 ```sh
-dbus-run-session dwl -s 'pipewire & pipewire-pulse & wireplumber &
+dbus-run-session dwl -s 'busylinux-user-services &
     /usr/libexec/xdg-desktop-portal & gammastep & cclipd'
 ```
 
@@ -63,9 +63,29 @@ tty1, add to `~/.profile`:
 [ "$(tty)" = /dev/tty1 ] && exec dbus-run-session dwl -s ~/.config/dwl/autostart.sh
 ```
 
-PipeWire runs as your user, started by dwl, not as a service: it belongs to
-your session. It gets realtime priority without rtkit because the tty
-logins allow it (`/etc/inittab`).
+PipeWire runs as your user, in your session, supervised the way systemd's
+user services are. `busylinux-user-services` starts runit's `runsvdir` on a
+copy of `/etc/user-service` in `$XDG_RUNTIME_DIR/service`, running
+`pipewire`, `pipewire-pulse` and `wireplumber`:
+
+- one that stops or crashes is started again within a second;
+- each logs to `~/.local/state/user-service/NAME/current`, with timestamps;
+- all stop when dwl exits, which ends its start command;
+- started again (dwl restarted), it first stops the tree still running.
+
+`pipewire-pulse` and `wireplumber` wait for PipeWire's socket before they
+start. Unlike systemd, nothing waits to be started on first use: all three
+start with the session.
+
+```sh
+sv status "$XDG_RUNTIME_DIR"/service/*
+sv restart "$XDG_RUNTIME_DIR/service/pipewire"
+```
+
+To add a service of your own, or replace one of these, put a `run` script in
+`~/.config/user-service/NAME/` (it must `exec` the program and stay in the
+foreground); it is picked up at the next login. PipeWire gets realtime
+priority without rtkit because the tty logins allow it (`/etc/inittab`).
 
 ## dwl
 

@@ -1,0 +1,51 @@
+#!/bin/sh
+# Runs this session's services under runit, as the user: each one restarts
+# if it stops, logs to its own files, and all of them stop with the session.
+# Started from the compositor, e.g. dwl -s 'busylinux-user-services & ...',
+# so they get its environment (D-Bus, XDG_RUNTIME_DIR, WAYLAND_DISPLAY).
+#
+# Services: /etc/user-service/NAME/run, and ~/.config/user-service/NAME/run,
+# which adds one or replaces the one of that name. Running copies are in
+# $XDG_RUNTIME_DIR/service, so: sv restart "$XDG_RUNTIME_DIR/service/pipewire"
+# Logs: ~/.local/state/user-service/NAME/current
+set -u
+: "${XDG_RUNTIME_DIR:?is not set}"
+run=$XDG_RUNTIME_DIR/service
+logs=${XDG_STATE_HOME:-$HOME/.local/state}/user-service
+pidfile=$run/.runsvdir.pid
+
+# A tree from before (the compositor restarted): stop it first, so that no
+# service runs twice.
+if [ -f "$pidfile" ]; then
+    old=$(cat "$pidfile")
+    if [ "$(cat "/proc/$old/comm" 2>/dev/null)" = runsvdir ]; then
+        kill -HUP "$old"
+        i=0
+        while [ -d "/proc/$old" ] && [ "$i" -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
+    fi
+fi
+
+rm -rf "$run"
+mkdir -p "$run" "$logs"
+for d in /etc/user-service/*/ "${XDG_CONFIG_HOME:-$HOME/.config}"/user-service/*/; do
+    [ -f "$d/run" ] || continue
+    name=$(basename "$d")
+    rm -rf "${run:?}/$name"
+    cp -R "$d" "$run/$name"
+    # Each gets a logger unless it brings its own.
+    if [ ! -e "$run/$name/log/run" ]; then
+        mkdir -p "$run/$name/log" "$logs/$name"
+        printf '#!/bin/sh\nexec svlogd -tt "%s"\n' "$logs/$name" > "$run/$name/log/run"
+        chmod 755 "$run/$name/log/run"
+    fi
+done
+
+runsvdir "$run" &
+pid=$!
+echo "$pid" > "$pidfile"
+# The compositor ends its start command with TERM when it exits. runsvdir
+# would leave its services running on TERM; on HUP it stops them all.
+trap 'kill -HUP "$pid" 2>/dev/null' TERM HUP INT
+wait "$pid"
+wait "$pid" 2>/dev/null
+rm -f "$pidfile"

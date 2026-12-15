@@ -98,7 +98,9 @@ themselves now; rebuild the package with `doas tools/update.sh NAME`.
 (`id`). Log in again after joining a group.
 
 **No sound.** `wpctl status` shows what PipeWire sees. Make sure
-`pipewire`, `pipewire-pulse` and `wireplumber` all run, and that
+`pipewire`, `pipewire-pulse` and `wireplumber` all run
+(`sv status "$XDG_RUNTIME_DIR"/service/*`; their logs are in
+`~/.local/state/user-service/`), and that
 `libudev-zero@busylinux` is installed, not Alpine's build: Alpine's hides
 sound cards from PipeWire.
 

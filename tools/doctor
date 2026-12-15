@@ -33,6 +33,14 @@ case $(uname -r) in
     *)            warn "kernel $(uname -r) runs, linux-busylinux $k is installed: reboot" ;;
 esac
 
+# kCFI is permissive: a mismatch is only logged. Report each one.
+cfi=$(dmesg | grep -c 'CFI failure')
+if [ "$cfi" -gt 0 ]; then
+    warn "$cfi kCFI mismatch(es) since boot: dmesg | grep -A3 'CFI failure'"
+elif grep -q '^CONFIG_CFI=y' "/boot/config-$(uname -r)" 2>/dev/null; then
+    ok "kCFI: no mismatch since boot"
+fi
+
 # Recipes behind this checkout, and recipes not pinned to this repository.
 for r in $(recipes); do
     v=$(ver "$r")

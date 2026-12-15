@@ -76,6 +76,13 @@ install -Dm644 .config "$1/boot/config-$release"
 
 # scx_simple, a sched_ext scheduler, from this kernel's BTF, so it matches it.
 # (scx_flatcg from the same folder stalled tasks in testing.)
+# 7.3's headers add an fentry probe on bpf_scx_reg(); fentry needs the
+# function tracer's patchable entries, which this kernel leaves out, so its
+# attach fails (EBUSY) and stops the scheduler. Without it the flag it sets
+# keeps its safe default, and scx_simple never reads it.
+h=tools/sched_ext/include/scx/common.bpf.h
+sed -i '/^SEC("fentry\/bpf_scx_reg")/,/^}$/d' "$h"
+! grep -q 'fentry/' "$h" || { echo "$h: fentry probe left" >&2; exit 1; }
 # Without LLVM=1, which links it with ld.lld and glibc's loader, not musl's.
 (unset LLVM KCFLAGS; make -s -C tools/sched_ext scx_simple)
 readelf -l tools/sched_ext/build/bin/scx_simple | grep -q 'interpreter: /lib/ld-musl' ||

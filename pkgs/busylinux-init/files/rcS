@@ -63,6 +63,9 @@ if [ -e /sys/block/zram0/disksize ]; then
     echo 180 > /proc/sys/vm/swappiness
     echo 0 > /proc/sys/vm/page-cluster
 fi
+# MGLRU keeps the last second's working set in memory: when memory runs out,
+# the OOM killer ends a process before the system thrashes to a standstill.
+[ ! -w /sys/kernel/mm/lru_gen/min_ttl_ms ] || echo 1000 > /sys/kernel/mm/lru_gen/min_ttl_ms
 
 for conf in /etc/sysctl.d/*.conf /etc/sysctl.conf; do
     [ -f "$conf" ] && sysctl -e -q -p "$conf"

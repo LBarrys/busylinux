@@ -15,11 +15,19 @@ Screen  1920x1080 at 165 Hz
 
 ## The kernel
 
-`pkgs/linux-busylinux` builds the current LTS series (6.18) from
-`tinyconfig`, the smallest configuration the kernel has, and merges
+`pkgs/linux-busylinux` builds kernel.org's stable series (7.3), with the
+[BORE](https://github.com/firelzrd/bore-scheduler) patch, from `tinyconfig`,
+the smallest configuration the kernel has, and merges
 `files/busylinux.config` on top (and `files/vm.config` with `VM_SUPPORT=1`).
 Then it runs `olddefconfig` and turns off every Ethernet vendor menu but
 Realtek's.
+
+It is built with Clang and LLVM's tools (`LLVM=1`), with ThinLTO
+(`LTO_CLANG_THIN`), which optimises across source files, and for Zen 4
+(`-march=znver4 -mtune=znver4` in `KCFLAGS`), so it may not boot on an older
+CPU; the boot test gives QEMU's guest the host's CPU. It is
+compiled for speed (`-O2`; `tinyconfig` asks for size) and packed with zstd,
+which unpacks faster at boot than `tinyconfig`'s xz.
 
 ### What it has
 
@@ -31,12 +39,20 @@ Realtek's.
   compatibility (`IA32_EMULATION`, 16-bit segments and `modify_ldt` for old
   Windows games).
 - **ROCm**: `HSA_AMD` and `HSA_AMD_SVM` for `/dev/kfd`.
-- **Memory**: MGLRU (`LRU_GEN`, on by default), zram with zstd.
-- **Scheduling**: sched_ext (`SCHED_CLASS_EXT`), so a scheduler written in BPF
-  can replace the kernel's own; see [sched_ext](#sched_ext) below.
+- **Memory**: MGLRU (`LRU_GEN`, on by default), zram with zstd. At boot `rcS`
+  sets MGLRU's `min_ttl_ms` to 1000: the working set of the last second stays
+  in memory, and when memory runs out the OOM killer ends a process instead
+  of the system thrashing until it stops responding.
+- **Scheduling**: [BORE](#bore) on top of the kernel's EEVDF, and sched_ext
+  (`SCHED_CLASS_EXT`), so a scheduler written in BPF can replace the kernel's
+  own; see [sched_ext](#sched_ext) below.
 - **Containers**: user namespaces, cgroups v2 with BPF, overlayfs, FUSE, veth,
   bridges, NAT and the iptables compatibility Docker still uses.
-- **Network**: nftables, conntrack, WireGuard.
+- **Network**: nftables, conntrack, WireGuard. TCP uses BBR
+  (`DEFAULT_BBR`), which paces by the bandwidth and delay it measures instead
+  of backing off at every lost packet: faster on long or lossy paths, such as
+  through WARP. Every interface gets the `fq` queue (`DEFAULT_FQ`) BBR paces
+  with.
 - **Security**:
   - Landlock, Yama, `dmesg` restricted to root
   - **lockdown in integrity mode** (`LOCK_DOWN_KERNEL_FORCE_INTEGRITY`): root
@@ -46,7 +62,7 @@ Realtek's.
     confidentiality mode). `dmesg | grep locked` shows it.
   - all CPU mitigations, with retpolines, SRSO and straight-line speculation (`MITIGATION_SLS`)
   - stack protector strong, `FORTIFY_SOURCE`, hardened usercopy, `VMAP_STACK`
-  - allocator hardening: random freelists (`SLAB_FREELIST_RANDOM`, `SLAB_FREELIST_HARDENED`), random kmalloc caches (`RANDOM_KMALLOC_CACHES`), a shuffled page allocator, memory zeroed on allocation and on freeing (`INIT_ON_ALLOC_DEFAULT_ON`, `INIT_ON_FREE_DEFAULT_ON`). Wiping freed memory costs a little speed; `init_on_free=0` on the kernel command line turns it off
+  - allocator hardening: random freelists (`SLAB_FREELIST_RANDOM`, `SLAB_FREELIST_HARDENED`), kmalloc caches partitioned by the allocated type (`KMALLOC_PARTITION_CACHES`, typed with Clang), a shuffled page allocator, memory zeroed on allocation and on freeing (`INIT_ON_ALLOC_DEFAULT_ON`, `INIT_ON_FREE_DEFAULT_ON`). Wiping freed memory costs a little speed; `init_on_free=0` on the kernel command line turns it off
   - checked linked lists (`LIST_HARDENED`), and registers cleared on return from each function (`ZERO_CALL_USED_REGS`)
   - a randomised kernel stack offset on every system call
   - `BUG_ON_DATA_CORRUPTION`, `SCHED_STACK_END_CHECK`
@@ -82,6 +98,26 @@ copy what you choose back into the fragment. If you need an option the
 Modules are installed under `/lib/modules/RELEASE` and signed during the
 build. A module from anywhere else, such as an out-of-tree driver, will not load.
 
+## BORE
+
+BORE (Burst-Oriented Response Enhancer) changes how the kernel's own
+scheduler, EEVDF, picks the next task: it also weighs how long each task has
+recently run without sleeping. A task that runs in short bursts and then waits,
+like a game's main thread, the compositor or a terminal, keeps its place
+ahead of one that runs flat out, like a compiler. The desktop and games stay
+responsive while something heavy runs. It is CachyOS's default scheduler.
+
+The patch is `files/bore.patch`, unchanged from `patches/stable/` in the BORE
+repository; its first lines say which file. Each kernel series needs the patch
+made for it: when the weekly kernel bump moves to a new series, the build
+stops at `patch` until `bore.patch` is replaced with the new series' file.
+
+```sh
+cat /proc/sys/kernel/sched_bore    # 1: on; echo 0 into it for plain EEVDF
+```
+
+A sched_ext scheduler, while it runs, replaces BORE as well as EEVDF.
+
 ## sched_ext
 
 sched_ext lets a BPF program take over CPU scheduling from the kernel's own
@@ -107,10 +143,7 @@ first-out with `-f`): simple and fast where all cores share one L3 cache, as
 on the 7800X3D. It is a C program, built with clang (for the BPF part) and the
 in-tree libbpf and bpftool, and needs `libelf` and `zlib` at run time.
 
-Two fixes make it build and load on 6.18. Its source, as shipped in 6.18.62,
-calls `scx_bpf_task_set_dsq_vtime()`, which arrived in 6.19, so the recipe
-adds a stand-in that writes the field directly, as 6.18 allows. And the
-kernel needs `BPF_EVENTS` (below).
+It needs the kernel's `BPF_EVENTS` (above).
 
 `scx_flatcg`, from the same folder, is not built: in testing it left a task
 unscheduled until the kernel's watchdog removed it. The larger

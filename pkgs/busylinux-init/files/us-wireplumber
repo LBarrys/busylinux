@@ -1,0 +1,6 @@
+#!/bin/sh
+exec 2>&1
+command -v wireplumber > /dev/null || exec sleep 3600
+# After PipeWire: runsv tries again in a second.
+[ -S "$XDG_RUNTIME_DIR/pipewire-0" ] || exit 1
+exec wireplumber

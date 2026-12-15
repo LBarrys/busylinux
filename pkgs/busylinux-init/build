@@ -23,6 +23,12 @@ for s in syslogd klogd crond ntpd seatd dbus dhcp acpid scx cpu automount; do
     install -Dm755 "sv-$s" "$1/etc/service/$s/run"
 done
 
+# The session's own services, run by busylinux-user-services as the user.
+install -Dm755 user-services "$1/usr/bin/busylinux-user-services"
+for s in pipewire pipewire-pulse wireplumber; do
+    install -Dm755 "us-$s" "$1/etc/user-service/$s/run"
+done
+
 for s in ntpd seatd scx cpu automount; do
     install -Dm755 svlog "$1/etc/service/$s/log/run"
 done

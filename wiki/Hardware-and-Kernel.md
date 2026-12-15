@@ -143,7 +143,12 @@ first-out with `-f`): simple and fast where all cores share one L3 cache, as
 on the 7800X3D. It is a C program, built with clang (for the BPF part) and the
 in-tree libbpf and bpftool, and needs `libelf` and `zlib` at run time.
 
-It needs the kernel's `BPF_EVENTS` (above).
+It needs the kernel's `BPF_EVENTS` (above). Two changes make it run on 7.3:
+it is linked without `LLVM=1` (`ld.lld` would give it glibc's loader, and the
+build checks it has musl's), and the `fentry` probe 7.3's headers add is
+removed: `fentry` needs the function tracer's patchable function entries,
+which this kernel leaves out, so the probe could not attach and stopped the
+scheduler. `scx_simple` does not use what it measures.
 
 `scx_flatcg`, from the same folder, is not built: in testing it left a task
 unscheduled until the kernel's watchdog removed it. The larger

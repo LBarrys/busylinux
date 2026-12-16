@@ -6,6 +6,9 @@
  * Env:        FILE_MANAGER_HIDDEN=0    start with hidden files hidden (default: shown)
  *             FILE_MANAGER_PREVIEW=0   start with the preview pane off
  *             FILE_MANAGER_OPENER=cmd  open files with cmd instead of xdg-open/$EDITOR
+ * !:          runs a command on the selection, its path last or at {}, e.g.
+ *             "umu", "extract", "tt https://github.com/LBarrys/TuxTavern.git";
+ *             a trailing & runs it in the background.
  */
 #define _DEFAULT_SOURCE
 #define _XOPEN_SOURCE 700
@@ -1467,6 +1470,57 @@ static void do_filter(void)
     full = 1;
 }
 
+/* ! : a command on the selected file or directory, e.g. "umu", "extract" or
+ * "tt https://github.com/LBarrys/TuxTavern.git". The path goes last, or where
+ * {} stands; it reaches the shell as "$1", so any name is safe. A trailing &
+ * runs it in the background (a game, a GUI program); otherwise it runs on the
+ * terminal and waits for Enter, so its output can be read. */
+static void do_run(void)
+{
+    static char last[PATH_MAX];
+    char cmd[PATH_MAX * 2 + 64], path[PATH_MAX];
+    size_t n = 0, len;
+    int bg = 0, st;
+
+    if (!total) return;
+    if (!edit_line("run on it ({} = path, else last; & = background): ", last, 0)) return;
+    len = strlen(reply);
+    while (len && reply[len - 1] == ' ') reply[--len] = 0;
+    if (len && reply[len - 1] == '&') {
+        bg = 1;
+        reply[--len] = 0;
+        while (len && reply[len - 1] == ' ') reply[--len] = 0;
+    }
+    if (!len) return;
+    snprintf(last, sizeof last, "%s%s", reply, bg ? " &" : "");
+    join(path, view[pos]->name);
+
+    for (const char *r = reply; *r && n + 8 < sizeof cmd; r++) {
+        if (r[0] == '{' && r[1] == '}') { memcpy(cmd + n, "\"$1\"", 4); n += 4; r++; }
+        else cmd[n++] = *r;
+    }
+    cmd[n] = 0;
+    if (!strstr(reply, "{}")) snprintf(cmd + n, sizeof cmd - n, " \"$1\"");
+
+    if (bg) {
+        char *av[] = { "sh", "-c", cmd, "file-manager", path, NULL };
+        spawn(av, SP_DETACH);
+        snprintf(msg, sizeof msg, "started: %s", last);
+        return;
+    }
+    n = strlen(cmd);
+    snprintf(cmd + n, sizeof cmd - n,
+             "\ns=$?; printf '\\n-- exit %%d, press Enter --' \"$s\"; read -r _; exit \"$s\"");
+    char *av[] = { "sh", "-c", cmd, "file-manager", path, NULL };
+    reset_terminal();
+    st = spawn(av, SP_TTY);
+    setup_terminal();
+    get_size();
+    full = 1;
+    relist();
+    if (st) snprintf(msg, sizeof msg, "exit %d: %s", st, last);
+}
+
 static void pager_begin(void) { outs(BASE "\033[H\033[J\033[?7h"); }
 
 static void pager_end(void)
@@ -1504,6 +1558,8 @@ static void show_help(void)
          " s                   cycle sort order   e       refresh\n"
          " i                   toggle details     .       toggle hidden\n"
          " v                   toggle preview     o       shell here\n"
+         " !                   run a command on the selection: umu, extract, tt URL...\n"
+         "                     ({} = where its path goes, else last; & at the end = background)\n"
          " Shift+Up / Down     scroll preview\n"
          " ?                   this help          q       quit\n\n"
          " prompts: Left/Right Home/End Ctrl-A/E/K/U/W, Tab completes paths, Esc cancels");
@@ -1558,6 +1614,7 @@ static void key(int k)
     case 'd': do_mkdir(); break;
     case 'f': do_mkfile(); break;
     case 'x': do_attributes(); break;
+    case '!': do_run(); break;
     case 'o': {
         char *av[] = { (char *)(env("SHELL") ? env("SHELL") : "/bin/sh"), NULL };
         run_fg(av);

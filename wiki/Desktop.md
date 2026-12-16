@@ -180,7 +180,14 @@ programs just work.
 - **pipemixer**: a PipeWire volume mixer in the terminal.
 - **lbsutils** (`apk add lbsutils@busylinux`): `file-manager`, a terminal file
   manager (`FILE_MANAGER_HIDDEN`, `FILE_MANAGER_PREVIEW` and
-  `FILE_MANAGER_OPENER` change its defaults); `viewer -p file.pdf` or
+  `FILE_MANAGER_OPENER` change its defaults). Its `!` key runs a command on
+  the selected file or directory, whose path goes last, or where `{}` stands:
+  `umu` starts a game, `extract` unpacks an archive here,
+  `tt https://github.com/LBarrys/TuxTavern.git` hands it the selection after
+  the URL. The prompt offers the last command again. A command ending in `&`
+  runs in the background (a game, a GUI program); any other runs on the
+  terminal and waits for Enter, so its output can be read, and a failure shows
+  its exit status. `?` lists every key. `viewer -p file.pdf` or
   `-i image`, a PDF and image viewer that speaks Wayland itself, with arrow keys, Space, Home and End to turn pages and `q` to
   quit; and `extract [-C dir] archive...`, which extracts zip, 7z, rar and tar
   (compressed tars too), refuses entries that would land outside the target,

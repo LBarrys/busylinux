@@ -1,5 +1,5 @@
-version=162.0
-# Above Alpine's firefox-162.0-r*, so apk prefers this build.
+version=162.0.1
+# Above Alpine's firefox-162.0.1-r*, so apk prefers this build.
 release=100
 desc="Firefox for Wayland only, without WebRTC, DRM, telemetry or Wi-Fi scanning, with syspref.js built in"
 url=https://www.firefox.com/

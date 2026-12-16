@@ -133,7 +133,7 @@ check ipv6-privacy '[ "$(cat /proc/sys/net/ipv6/conf/eth0/addr_gen_mode)" = 3 ] 
 check landlock    'dmesg | grep -q "landlock: Up and running"'
 check mglru       '[ "$(cat /sys/kernel/mm/lru_gen/enabled)" != 0x0000 ]'
 check mglru-ttl   '[ "$(cat /sys/kernel/mm/lru_gen/min_ttl_ms)" = 1000 ]'
-check cfi         '[ "$(dmesg | grep -c "CFI failure")" = 0 ] && grep -q "^CONFIG_CFI=y" /boot/config-$(uname -r)'
+check cfi         '[ "$(dmesg | grep -c "CFI failure")" = 0 ] && grep -q " __cfi_" /proc/kallsyms'
 check bore        '[ "$(cat /proc/sys/kernel/sched_bore)" = 1 ]'
 check bbr         '[ "$(cat /proc/sys/net/ipv4/tcp_congestion_control)" = bbr ] && [ "$(cat /proc/sys/net/core/default_qdisc)" = fq ]'
 # sched_ext: off by default; the scx service runs what /etc/scx.conf names

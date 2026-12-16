@@ -37,7 +37,9 @@ esac
 cfi=$(dmesg | grep -c 'CFI failure')
 if [ "$cfi" -gt 0 ]; then
     warn "$cfi kCFI mismatch(es) since boot: dmesg | grep -A3 'CFI failure'"
-elif grep -q '^CONFIG_CFI=y' "/boot/config-$(uname -r)" 2>/dev/null; then
+# The running kernel, not /boot's config, which a rebuild of the same version
+# replaces before the reboot: kCFI puts a __cfi_ symbol before each function.
+elif grep -q ' __cfi_' /proc/kallsyms 2>/dev/null; then
     ok "kCFI: no mismatch since boot"
 fi
 

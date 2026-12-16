@@ -43,6 +43,17 @@ jobs:
             echo "\`tools/update.sh\` names the checksum a new source needs. \"unchecked\" sources"
             echo "could not be compared this week. This issue is rewritten every week and closed"
             echo "once every recipe is current."
+            # A new Firefox: what changed in its prefs and policies, for
+            # syspref.js, busylinux.js and policies.json. GitHub caps a body
+            # at 65536 characters.
+            ff=$(sed -n 's/^firefox: firefox \([^ ]*\) -> \([^ ]*\)$/\1 \2/p' report.txt)
+            if [ -n "$ff" ]; then
+              echo
+              # shellcheck disable=SC2086
+              python3 .github/firefox-check.py $ff > firefox.md ||
+                echo "(firefox-check.py $ff failed: run it by hand)" > firefox.md
+              head -c 60000 firefox.md
+            fi
           } > body.md
           if [ -n "$n" ]; then
             gh issue edit "$n" --body-file body.md

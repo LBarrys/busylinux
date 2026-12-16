@@ -4,17 +4,19 @@ set -eu
 
 usage() {
     cat <<'EOT'
-    dot on [cloudflare|quad9]   look up names through unbound, over TLS
+    dot on [quad9|cloudflare]   look up names through unbound, over TLS
     dot off                     back to the DNS servers DHCP gives
     dot status                  whether it is on, and a test lookup
 
 Without it, names are looked up in plain text at the DNS servers DHCP names,
 usually your ISP's, which sees and can change them. With it, unbound listens
 on 127.0.0.1 and ::1, /etc/resolv.conf points there, and unbound forwards
-every lookup over TLS (port 853) to Cloudflare (default) or Quad9, checking
-their certificates. udhcpc stops writing /etc/resolv.conf while it is on.
-WARP sends DNS through its tunnel by itself: turn WARP off before changing
-this. Through doas when not root.
+every lookup over TLS (port 853) to Quad9 (default) or Cloudflare, checking
+their certificates. Quad9, a Swiss non-profit, keeps no IP addresses and
+refuses names of known malware and phishing sites; Firefox uses it too.
+udhcpc stops writing /etc/resolv.conf while it is on. WARP sends DNS
+through its tunnel by itself: turn WARP off before changing this. Through
+doas when not root.
 EOT
 }
 
@@ -32,12 +34,12 @@ answers() { nslookup -timeout=3 cloudflare.com 127.0.0.1 > /dev/null 2>&1; }
 
 on() {
     warp_up && die "WARP is up and already carries DNS; warp off first"
-    case ${1:-cloudflare} in
+    case ${1:-quad9} in
         cloudflare) servers='1.1.1.1@853#cloudflare-dns.com 1.0.0.1@853#cloudflare-dns.com
 2606:4700:4700::1111@853#cloudflare-dns.com 2606:4700:4700::1001@853#cloudflare-dns.com' ;;
         quad9)      servers='9.9.9.9@853#dns.quad9.net 149.112.112.112@853#dns.quad9.net
 2620:fe::fe@853#dns.quad9.net 2620:fe::9@853#dns.quad9.net' ;;
-        *)          die "unknown resolver $1: cloudflare or quad9" ;;
+        *)          die "unknown resolver $1: quad9 or cloudflare" ;;
     esac
     command -v unbound > /dev/null || apk add -q unbound
 
@@ -85,7 +87,7 @@ EOT
         echo "RESOLV_CONF=no $MARK" >> "$UDHCPC"
     fi
     printf 'nameserver 127.0.0.1\nnameserver ::1\n' > /etc/resolv.conf
-    echo "DNS goes over TLS to ${1:-cloudflare} now."
+    echo "DNS goes over TLS to ${1:-quad9} now."
 }
 
 off() {

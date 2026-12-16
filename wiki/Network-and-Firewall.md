@@ -91,10 +91,12 @@ JSON support stays.
 DHCP names the network's DNS servers, usually your ISP's, which see every
 name looked up in plain text and could answer falsely. `tools/dot` puts a
 local **unbound** in between, which sends every lookup over TLS (port 853) to
-Cloudflare or Quad9 and checks their certificates:
+Quad9 (the default) or Cloudflare and checks their certificates. Quad9, a
+Swiss non-profit, logs no IP addresses and refuses names of known malware
+and phishing sites; Firefox's DNS over HTTPS uses it too:
 
 ```sh
-tools/dot on            # Cloudflare; tools/dot on quad9 for Quad9
+tools/dot on            # Quad9; tools/dot on cloudflare for Cloudflare
 tools/dot status
 tools/dot off           # back to the DHCP servers
 ```

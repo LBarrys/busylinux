@@ -113,17 +113,18 @@ ARGS=
 
 Then `doas sv restart /etc/service/scx`, or wait a minute: with no scheduler
 named, the service checks the file again every minute. To go back to the
-kernel's own scheduler, empty `SCHEDULER=` and restart the service.
+kernel's own scheduler, EEVDF with [BORE](Hardware-and-Kernel.md#bore) (the
+default), empty `SCHEDULER=` and restart the service.
 
 The scheduler's per-second statistics are thrown away; its errors go to
 syslog (`grep scx /var/log/messages`). If it exits or the kernel's watchdog
-stops it, the kernel switches back to EEVDF at once, and runit starts the
+stops it, the kernel switches back to its own scheduler at once, and runit starts the
 scheduler again a second later. `doctor` warns when a scheduler is named but
 none runs.
 
-Is it worth it? For gaming on a single-CCD CPU, EEVDF is already good;
-`scx_simple` can smooth frame times when the CPU is fully loaded (shader
-compilation, background builds), and costs nothing to try. Measure with
+Is it worth it? Usually not: BORE already keeps games and the desktop ahead
+of background work (shader compilation, builds), and a sched_ext scheduler
+replaces BORE while it runs. `scx_simple` costs nothing to try against it. Measure with
 MangoHud's frame-time graph rather than average FPS.
 
 ## CPU power

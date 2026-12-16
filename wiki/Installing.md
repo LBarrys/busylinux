@@ -15,7 +15,9 @@ docker run --rm -v "$PWD/out:/build/out" -v busylinux-cache:/build/cache \
   -e HOST_UID="$(id -u)" busylinux-builder
 ```
 
-The builder is a pinned `alpine:edge` image with `tools/build.sh`, `tools/lib.sh`
+The builder is a pinned `alpine:edge` image (Docker's official one, pulled
+from Amazon's public mirror, `public.ecr.aws/docker/library`, as Docker Hub
+rate-limits anonymous pulls by address and GitHub's runners share theirs) with `tools/build.sh`, `tools/lib.sh`
 and `pkgs/` copied in. It builds every recipe into a signed `.apk`, indexes them,
 then installs the base system from Alpine edge with those packages pinned
 (`NAME@busylinux`), and packs it as `out/rootfs.tar.gz`. `HOST_UID` makes the

@@ -108,6 +108,18 @@ reads and reports: bumping a recipe means a new checksum and a build, which
 belong in a pull request of their own. A source it cannot compare that week is
 listed as `unchecked`.
 
+When Firefox has a new release, the issue also carries the report of
+`.github/firefox-check.py OLD NEW`, which reads both releases' pref files and
+policy schema from Mozilla's source:
+
+- prefs set in `syspref.js`, `busylinux.js` or `policies.json`'s Preferences
+  that lost their default (removed or renamed), or whose default changed;
+- prefs and policies the new release added or removed;
+- settings in `policies.json` the new schema does not know.
+
+Every Firefox update reviews `syspref.js`, `busylinux.js` and `policies.json`
+against it, checking each change in Firefox's source before it goes in.
+
 ```sh
 sh .github/upstream.sh      # the same check, locally
 ```

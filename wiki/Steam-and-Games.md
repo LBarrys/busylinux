@@ -41,9 +41,10 @@ arch-chroot steam
    - the **Source Han Sans** JP, KR and CN fonts
 
    Plus any `PACKAGE` you name, e.g. `tools/arch-setup vulkan-tools`.
-5. **Trims the tree.** It removes Arch's `base` group and whatever only it
-   needed (systemd, networking tools and the like), then any package nothing
-   needs. pacman lists them and asks first. Kept: the packages above and
+5. **Trims the tree.** It removes Arch's `base` group and the bootstrap's
+   install scripts, with whatever only they needed (networking tools and the
+   like), then any package nothing needs, and empties the package cache.
+   pacman lists what it removes and asks first. Kept: the packages above and
    their dependencies, pacman and its keyring, and the basic tools Steam's
    scripts use (`coreutils`, `grep`, `sed`, `gawk`, `procps-ng`,
    `util-linux`, `pciutils`, `file`, and the archivers). Packages you
@@ -60,8 +61,10 @@ arch-chroot steam
    `~/.local/share/applications/steam.desktop`, which also handles `steam://`
    links. It asks for the dedicated GPU (`PrefersNonDefaultGPU`).
 
-The root steps run through `doas`. The tree takes a few GB, mostly
-Mesa, LLVM and the 32-bit libraries. Steam's runtime and games live in the
+The root steps run through `doas`. The tree takes about 2 GB, and most of it
+cannot go: Mesa's LLVM (64- and 32-bit), the 32-bit libraries, GTK for Steam's
+dialogs, the fonts, and Python with numpy and matplotlib, which MangoHud
+requires for its `mangoplot` tool. pacman itself requires systemd, so it stays. Steam's runtime and games live in the
 sandbox's home.
 
 **Run it again** to update an existing setup: it installs what is missing,
@@ -155,8 +158,8 @@ arch-chroot update
    know the keys of newer packages, and a full upgrade would then fail on
    signatures.
 2. Runs `pacman -Su`, the full upgrade, which asks before it starts.
-3. Runs `pacman -Sc`, which keeps only the installed versions in the package
-   cache. Otherwise every update leaves its old packages behind.
+3. Empties the package cache: the packages are installed by then, and every
+   update would otherwise leave them behind.
 
 Do it now and then, and before reporting a problem. Steam updates itself
 in your home; this updates Mesa, the drivers and the rest.
@@ -324,7 +327,7 @@ Paths in the sandbox's home, `~/.local/share/arch-chroot/home`:
 - Proton prefixes: `.local/share/Steam/steamapps/compatdata/APPID`, often
   several hundred MB each, left behind by uninstalled games.
 - Shader caches: `.local/share/Steam/steamapps/shadercache`, `.cache/mesa_shader_cache`.
-- The tree's package cache: `arch-chroot update` cleans it.
+- The tree's package cache: `arch-setup` and `arch-chroot update` empty it.
 
 ## Problems
 

@@ -127,10 +127,10 @@ run() {
 case ${1:-} in
     ''|-h|--help) usage ;;
     # The keyring first: a tree left for weeks cannot check newer signatures.
-    # -Sc then keeps only the installed versions in the package cache.
+    # The downloaded packages, installed by then, are not kept.
     update) as_root "$@"; [ -d "$R" ] || die "no tree at $R"
             in_root /bin/sh -c 'pacman -Sy --needed --noconfirm archlinux-keyring &&
-                pacman -Su && pacman -Sc --noconfirm' ;;
+                pacman -Su && rm -rf /var/cache/pacman/pkg/*' ;;
     pacman) as_root "$@"; shift; [ -d "$R" ] || die "no tree at $R"
             in_root pacman "$@" ;;
     root)   as_root "$@"; shift; [ -d "$R" ] || die "no tree at $R"

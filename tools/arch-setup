@@ -107,15 +107,20 @@ NoExtract = usr/include/*' "$R/etc/pacman.conf"
     in_tree pacman -Syu --needed --noconfirm $WANT $KEEP "$@"
     # shellcheck disable=SC2086
     in_tree pacman -D --asexplicit --quiet $WANT $KEEP "$@" > /dev/null
-    # Arch's base group and what only it needed (systemd, networking tools and
-    # the like); then any package nothing needs. pacman lists them and asks.
-    if in_tree pacman -Q base > /dev/null 2>&1; then
-        in_tree pacman -Rns base || echo "arch-setup: base kept"
-    fi
+    # Arch's base group and the bootstrap's install scripts, with what only
+    # they needed (networking tools and the like; pacman itself needs
+    # systemd), then any package nothing needs. pacman lists them and asks.
+    drop=''
+    for p in base arch-install-scripts; do
+        ! in_tree pacman -Q "$p" > /dev/null 2>&1 || drop="$drop $p"
+    done
+    # shellcheck disable=SC2086
+    [ -z "$drop" ] || in_tree pacman -Rns $drop || echo "arch-setup:$drop kept"
     orphans=$(in_tree pacman -Qqdt || :)
     # shellcheck disable=SC2086
     [ -z "$orphans" ] || in_tree pacman -Rns $orphans || echo "arch-setup: orphans kept"
-    in_tree pacman -Sc --noconfirm > /dev/null
+    # The downloaded packages, installed now, are not kept.
+    rm -rf "$R/var/cache/pacman/pkg/"*
     echo "After: $(du -sh "$R" | cut -f1)"
 }
 

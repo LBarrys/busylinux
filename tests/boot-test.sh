@@ -191,6 +191,7 @@ check snapshots   '[ -n "$(ls /var/lib/busylinux/snapshots)" ] && [ -L /etc/apk/
 # A USB stick: mounted under /media for plugdev, and unmounted once pulled out.
 check plugdev     'grep -q "^plugdev:" /etc/group'
 echo 'device_add usb-storage,drive=usbstick,id=stick,bus=xhci.0' > "$work/mon.in"
+check claude-conf 'cd /home/boxtest && su boxtest -c "CLAUDE_CONFIG_DIR=cc CLAUDE_BOX_CMD=sh claude-box -- -c \"touch \\\$CLAUDE_CONFIG_DIR/x\""; s=$?; cd /; [ "$s" = 0 ] && [ -e /home/boxtest/cc/x ] && [ -e /home/boxtest/cc/.claude.json ]'
 check automount   'for i in $(seq 30); do mountpoint -q /media/BLTEST && break; sleep 1; done; adduser -D usbtest >/dev/null 2>&1; addgroup usbtest plugdev && grep " /media/BLTEST vfat " /proc/mounts | grep -q "gid=$(grep "^plugdev:" /etc/group | cut -d: -f3)" && su usbtest -c "touch /media/BLTEST/written" && [ -e /media/BLTEST/written ]'
 echo 'device_del stick' > "$work/mon.in"
 check unmount     'for i in $(seq 30); do mountpoint -q /media/BLTEST || break; sleep 1; done; ! mountpoint -q /media/BLTEST && [ ! -e /media/BLTEST ]'

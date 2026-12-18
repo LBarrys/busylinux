@@ -5,44 +5,55 @@ set -eu
 usage() {
     cat <<'EOT'
     arch-chroot update               the keyring, then pacman -Syu, then a cache cleanup
-    arch-chroot pacman ARGS...       pacman in the tree, e.g. -S mangohud
+    arch-chroot pacman ARGS...       pacman in the tree, e.g. -S vulkan-tools
     arch-chroot root [COMMAND...]    a root shell or command in the tree
-    arch-chroot [run] COMMAND...     COMMAND in the tree as you, e.g. steam
+    arch-chroot [run] COMMAND...     COMMAND in the sandbox as you, e.g. steam
 
 The tree is /opt/root.x86_64 (ARCH_ROOT to change it); tools/arch-setup
 makes it. Root commands go through doas.
+
+As you, programs run in a sandbox: the tree read-only, a home of their own
+(~/.local/share/arch-chroot/home, ARCH_HOME to change it) at your home's
+path, the GPU, input, sound and controller devices, and your Wayland, X11,
+PipeWire and D-Bus sockets. Nothing else of yours: directories listed in
+~/.config/arch-chroot/dirs ("rw PATH" or "ro PATH" lines, which
+arch-setup -w and -r add) are shared at their own paths.
 EOT
 }
 
 R=${ARCH_ROOT:-/opt/root.x86_64}
+H=${ARCH_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/arch-chroot/home}
+DIRS=${XDG_CONFIG_HOME:-$HOME/.config}/arch-chroot/dirs
 die() { printf 'arch-chroot: %s\n' "$*" >&2; exit 1; }
 as_root() { [ "$(id -u)" = 0 ] || exec doas env ARCH_ROOT="$R" "$0" "$@"; }
 
 # Root in the tree. --cap-add ALL lets pacman switch to its download user,
 # which Landlock then confines to the download folder.
 in_root() {
-    # Mount points for run, which sees the tree read-only.
-    mkdir -p "$R/mnt" "$R/media"
     [ -e "$R/etc/localtime" ] || [ -L "$R/etc/localtime" ] || : > "$R/etc/localtime"
     exec bwrap --cap-add ALL --bind "$R" / --dev /dev --proc /proc \
         --ro-bind /etc/resolv.conf /etc/resolv.conf -- "$@"
 }
 
-# You in the tree: your home, drives, devices, display and PipeWire. The tree's
-# glibc cannot load musl's mimalloc, hence no LD_PRELOAD.
+# The environment a program in the sandbox gets: the session's, the locale,
+# and the settings games and their tools read. Tokens and the rest stay out.
+passes() {
+    case $1 in
+        HOME|USER|LOGNAME|LANG|LC_*|TZ|TERM|COLORTERM) ;;
+        DISPLAY|WAYLAND_DISPLAY|XDG_RUNTIME_DIR|XDG_SESSION_TYPE|XDG_CURRENT_DESKTOP) ;;
+        DBUS_SESSION_BUS_ADDRESS|XCURSOR_THEME|XCURSOR_SIZE|GTK_THEME|QT_*) ;;
+        MANGOHUD*|DXVK_*|VKD3D_*|PROTON*|WINE*|UMU_*|GAMEID|STORE|RADV_*|MESA_*) ;;
+        VK_*|ENABLE_*|SDL_*|STEAM_*|GAMESCOPE*|__GL_*|AMD_*) ;;
+        *) return 1 ;;
+    esac
+}
+
+# You in the sandbox. The tree's glibc cannot load musl's mimalloc, hence no
+# LD_PRELOAD (it is not passed).
 run() {
     [ -d "$R" ] || die "no tree at $R; run tools/arch-setup first"
-    u=/run/user/$(id -u)
-    # Mount points must exist in the read-only tree; root commands make them.
-    mnt='' media=''
-    [ ! -d "$R/mnt" ] || mnt=/mnt
-    [ ! -d "$R/media" ] || media=/media
-    # Arch's newer fontconfig gets its own cache; Alpine's refuses newer caches.
-    fc=${XDG_CACHE_HOME:-$HOME/.cache}/fontconfig
-    mkdir -p "$fc-arch" "$fc"
-    # Your time zone, when both sides have the file.
-    lt=''
-    [ ! -e /etc/localtime ] || [ ! -e "$R/etc/localtime" ] || lt=/etc/localtime
+    [ -d "$H" ] || die "no home at $H; run tools/arch-setup first"
+    u=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
     # The locale arch-setup generates, unless you chose one.
     [ -n "${LANG:-}" ] || export LANG=en_US.UTF-8
     # Mesa keeps 1 GB of compiled shaders by default; Proton games need 1-3 GB
@@ -52,17 +63,65 @@ run() {
     # find no controllers, Steam Input's virtual ones included; SDL scans
     # /dev/input itself instead.
     [ -n "${SDL_JOYSTICK_DISABLE_UDEV:-}" ] || export SDL_JOYSTICK_DISABLE_UDEV=1
-    # shellcheck disable=SC2086
+
+    # bwrap's options go in front of the command, built back to front.
+    set -- -- "$@"
+    for v in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
+        passes "$v" || continue
+        eval "val=\${$v}"
+        # shellcheck disable=SC2154
+        set -- --setenv "$v" "$val" "$@"
+    done
+    set -- --setenv PATH /usr/local/sbin:/usr/local/bin:/usr/bin "$@"
+
+    # Shared directories, at their own paths. Outside the home, the tree must
+    # have the mount point; arch-setup makes it.
+    # The program starts where you are if that is shared, else in the home.
+    cwd=$HOME
+    if [ -f "$DIRS" ]; then
+        while read -r mode d; do
+            case $mode in rw) flag=-w ;; ro) flag=-r ;; *) continue ;; esac
+            [ -d "$d" ] || { echo "arch-chroot: $d is missing, not shared" >&2; continue; }
+            case $d in
+                "$HOME"/*) ;;
+                *) [ -d "$R$d" ] || die "$d has no mount point in the tree: tools/arch-setup $flag $d" ;;
+            esac
+            case $PWD in "$d"|"$d"/*) cwd=$PWD ;; esac
+            if [ "$mode" = rw ]; then set -- --bind "$d" "$d" "$@"
+            else set -- --ro-bind "$d" "$d" "$@"; fi
+        done < "$DIRS"
+    fi
+
+    # The session's sockets, each alone: Wayland, PipeWire and its PulseAudio
+    # server, D-Bus, and X11 for Xwayland programs such as Steam itself.
+    [ -z "${WAYLAND_DISPLAY:-}" ] || set -- --bind-try "$u/$WAYLAND_DISPLAY" "$u/$WAYLAND_DISPLAY" "$@"
+    set -- --bind-try "$u/pipewire-0" "$u/pipewire-0" --bind-try "$u/pulse" "$u/pulse" "$@"
+    case ${DBUS_SESSION_BUS_ADDRESS:-} in
+        unix:path=*) bus=${DBUS_SESSION_BUS_ADDRESS#unix:path=}; bus=${bus%%,*}
+                     set -- --bind-try "$bus" "$bus" "$@" ;;
+    esac
+    set -- --bind-try /tmp/.X11-unix /tmp/.X11-unix "$@"
+
+    # Devices: the GPU, input devices (controllers included), sound, Steam
+    # Input's uinput, Wine's NTSYNC, and the hidraw nodes there are now (pads
+    # Steam talks to directly; one plugged in later needs a new start).
+    for d in /dev/hidraw*; do [ -e "$d" ] && set -- --dev-bind "$d" "$d" "$@"; done
+    for d in /dev/dri /dev/input /dev/snd /dev/uinput /dev/ntsync; do
+        set -- --dev-bind-try "$d" "$d" "$@"
+    done
+
+    # Your time zone, when both sides have the file.
+    [ ! -e /etc/localtime ] || [ ! -e "$R/etc/localtime" ] ||
+        set -- --ro-bind /etc/localtime /etc/localtime "$@"
+
     exec bwrap --ro-bind "$R" / \
-        --dev-bind /dev /dev --proc /proc --ro-bind /sys /sys --bind /tmp /tmp \
-        --tmpfs /home --tmpfs /run \
-        --bind "$HOME" "$HOME" --bind "$fc-arch" "$fc" --bind-try "$u" "$u" \
-        ${mnt:+--bind-try $mnt $mnt} ${media:+--bind-try $media $media} --unsetenv LD_PRELOAD \
+        --dev /dev --tmpfs /dev/shm --proc /proc --ro-bind /sys /sys \
+        --tmpfs /tmp --tmpfs /home --tmpfs /run --perms 0700 --dir "$u" \
+        --bind "$H" "$HOME" \
         --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group \
         --ro-bind /etc/resolv.conf /etc/resolv.conf \
         --ro-bind-try /etc/machine-id /etc/machine-id \
-        ${lt:+--ro-bind $lt $lt} \
-        -- "$@"
+        --clearenv --chdir "$cwd" "$@"
 }
 
 case ${1:-} in

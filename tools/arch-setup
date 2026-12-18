@@ -1,27 +1,55 @@
 #!/bin/sh
-# Sets up the Arch Linux tree for Steam once; run as your user.
+# Sets up the Arch Linux tree for Steam, and the sandbox's home; run as your
+# user. Safe to run again: it adds what is missing and trims what is not needed.
 set -eu
 
 usage() {
     cat <<'EOT'
-    arch-setup [PACKAGE...]
+    arch-setup [-w DIR]... [-r DIR]... [PACKAGE...]
 
 Downloads Arch's bootstrap tree into /opt/root.x86_64 (ARCH_ROOT to change it),
-checks its checksum, enables multilib and installs Steam, umu-launcher,
-MangoHud, the Radeon Vulkan drivers and CJK fonts, or PACKAGE... instead.
-Then installs arch-chroot into ~/.local/bin and a Steam entry for launchers.
+checks its checksum, enables multilib and installs Steam, gamescope,
+MangoHud, umu-launcher, the Radeon Vulkan drivers and CJK fonts, plus any
+PACKAGE. Then it drops Arch's base group and what only it needed (pacman
+asks first), so the tree holds what Steam and these need.
+
+Makes the sandbox's own home, ~/.local/share/arch-chroot/home (ARCH_HOME to
+change it), and offers to move Steam, umu, MangoHud and the shader cache
+from your home into it.
+
+-w DIR shares DIR with the sandbox read-write (a Steam library on another
+drive, ~/extra), -r DIR read-only; both are kept in
+~/.config/arch-chroot/dirs, which you can edit.
+
+Installs arch-chroot into ~/.local/bin and a Steam entry for launchers.
 Root steps go through doas. Afterwards: arch-chroot steam.
 EOT
 }
 
 R=${ARCH_ROOT:-/opt/root.x86_64}
+H=${ARCH_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/arch-chroot/home}
+DIRS=${XDG_CONFIG_HOME:-$HOME/.config}/arch-chroot/dirs
 MIRROR=https://geo.mirror.pkgbuild.com
 TOOLS=$(cd "$(dirname "$0")" && pwd -P)
 die() { printf 'arch-setup: %s\n' "$*" >&2; exit 1; }
 
-# As root: the tree itself.
-tree() {
-    command -v bwrap > /dev/null && command -v zstd > /dev/null || apk add -q bubblewrap zstd
+# What the tree is for: Steam, what makes games run better under it, the
+# drivers and the fonts. pacman and its keyring update the tree, and the
+# basic tools stay for Steam's and the packages' own scripts.
+WANT='steam gamescope mangohud lib32-mangohud umu-launcher
+      vulkan-radeon lib32-vulkan-radeon lib32-mesa
+      adobe-source-han-sans-jp-fonts adobe-source-han-sans-kr-fonts adobe-source-han-sans-cn-fonts'
+KEEP='pacman archlinux-keyring bash coreutils findutils grep sed gawk
+      procps-ng util-linux pciutils file gzip tar xz bzip2'
+
+# As root, in the tree.
+in_tree() {
+    bwrap --cap-add ALL --bind "$R" / --dev /dev --proc /proc \
+        --ro-bind /etc/resolv.conf /etc/resolv.conf -- "$@"
+}
+
+# As root: download and prepare the tree.
+download() {
     tmp=$(mktemp -d /var/tmp/arch-setup.XXXXXX)
     trap 'rm -rf "$tmp"' EXIT
     echo "Downloading Arch Linux"
@@ -38,9 +66,25 @@ tree() {
 
     sed -i 's|^#Server = https://geo|Server = https://geo|' "$R/etc/pacman.d/mirrorlist"
     sed -i '/^#\[multilib\]/,/^#Include/ s/^#//; s/^CheckSpace/#CheckSpace/' "$R/etc/pacman.conf"
-    # No docs, man pages or translations (the list Arch's Docker image uses),
-    # and no timeout for slow mirrors.
-    sed -i '/^\[options\]/a\
+    sed -i 's/^#en_US.UTF-8/en_US.UTF-8/' "$R/etc/locale.gen"
+    touch "$R/etc/machine-id"
+    in_tree /bin/sh -c 'pacman-key --init && pacman-key --populate archlinux && locale-gen'
+}
+
+# As root: the tree's packages, and the mount points for shared directories.
+tree() {
+    command -v bwrap > /dev/null && command -v zstd > /dev/null || apk add -q bubblewrap zstd
+    mounts=''
+    while [ "${1:-}" = --mount ]; do mounts="$mounts
+$2"; shift 2; done
+    [ -d "$R" ] || download
+
+    # No docs, man pages, translations or C headers (the list Arch's Docker
+    # image uses, and headers, which nothing here compiles against), and no
+    # timeout for slow mirrors.
+    if ! grep -q '^NoExtract = usr/include/\*' "$R/etc/pacman.conf"; then
+        sed -i '/^DisableDownloadTimeout$/d; /^NoExtract/d' "$R/etc/pacman.conf"
+        sed -i '/^\[options\]/a\
 DisableDownloadTimeout\
 NoExtract = usr/share/help/* !usr/share/help/en* !usr/share/help/C/*\
 NoExtract = usr/share/gtk-doc/html/* usr/share/doc/*\
@@ -49,20 +93,30 @@ NoExtract = !*locale*/en*/* !usr/share/*locale*/locale.*\
 NoExtract = !usr/share/X11/locale/C/*\
 NoExtract = !usr/share/X11/locale/compose.dir !usr/share/X11/locale/iso8859-1/*\
 NoExtract = usr/share/man/* usr/share/info/*\
-NoExtract = usr/share/vim/vim*/lang/*' "$R/etc/pacman.conf"
-    sed -i 's/^#en_US.UTF-8/en_US.UTF-8/' "$R/etc/locale.gen"
-    touch "$R/etc/machine-id"
-    mkdir -p "$R/mnt" "$R/media"
+NoExtract = usr/share/vim/vim*/lang/*\
+NoExtract = usr/include/*' "$R/etc/pacman.conf"
+    fi
     [ -e "$R/etc/localtime" ] || [ -L "$R/etc/localtime" ] || : > "$R/etc/localtime"
-    [ $# -gt 0 ] || set -- steam umu-launcher mangohud lib32-mangohud \
-        vulkan-radeon lib32-vulkan-radeon lib32-mesa \
-        adobe-source-han-sans-jp-fonts adobe-source-han-sans-kr-fonts \
-        adobe-source-han-sans-cn-fonts
-    # --cap-add ALL lets pacman switch to its download user (Landlock-confined).
-    bwrap --cap-add ALL --bind "$R" / --dev /dev --proc /proc \
-        --ro-bind /etc/resolv.conf /etc/resolv.conf -- /bin/sh -c '
-        pacman-key --init && pacman-key --populate archlinux &&
-        locale-gen && pacman -Syu --noconfirm "$@"' sh "$@"
+    IFS='
+'
+    for d in $mounts; do [ -n "$d" ] && mkdir -p "$R$d"; done
+    unset IFS
+
+    echo "Before: $(du -sh "$R" | cut -f1)"
+    # shellcheck disable=SC2086
+    in_tree pacman -Syu --needed --noconfirm $WANT $KEEP "$@"
+    # shellcheck disable=SC2086
+    in_tree pacman -D --asexplicit --quiet $WANT $KEEP "$@" > /dev/null
+    # Arch's base group and what only it needed (systemd, networking tools and
+    # the like); then any package nothing needs. pacman lists them and asks.
+    if in_tree pacman -Q base > /dev/null 2>&1; then
+        in_tree pacman -Rns base || echo "arch-setup: base kept"
+    fi
+    orphans=$(in_tree pacman -Qqdt || :)
+    # shellcheck disable=SC2086
+    [ -z "$orphans" ] || in_tree pacman -Rns $orphans || echo "arch-setup: orphans kept"
+    in_tree pacman -Sc --noconfirm > /dev/null
+    echo "After: $(du -sh "$R" | cut -f1)"
 }
 
 case ${1:-} in
@@ -72,10 +126,62 @@ case ${1:-} in
 esac
 [ "$(id -u)" != 0 ] || die "run this as your user; it asks doas for the root steps"
 
-if [ -d "$R" ]; then
-    echo "$R exists already; arch-chroot update updates it."
-else
-    doas env ARCH_ROOT="$R" "$TOOLS/arch-setup" --tree "$@"
+# Shared directories: full paths, each once, the newest choice winning.
+mounts=''
+while [ $# -gt 0 ]; do
+    case $1 in
+        -w|-r) [ -d "${2:-}" ] || die "$1 needs a directory"
+               d=$(cd "$2" && pwd -P)
+               case $d in /|"$(cd "$HOME" && pwd -P)") die "$d would share it all" ;; esac
+               mode=rw; [ "$1" = -w ] || mode=ro
+               mkdir -p "${DIRS%/*}"
+               touch "$DIRS"
+               grep -vxF "rw $d" "$DIRS" | grep -vxF "ro $d" > "$DIRS.new" || :
+               echo "$mode $d" >> "$DIRS.new"
+               mv "$DIRS.new" "$DIRS"
+               echo "Shared with the sandbox, $( [ $mode = rw ] && echo read-write || echo read-only): $d"
+               shift 2 ;;
+        -*)    die "unknown option $1 (see --help)" ;;
+        *)     break ;;
+    esac
+done
+# Mount points in the tree for shared directories outside your home.
+if [ -f "$DIRS" ]; then
+    while read -r _ d; do
+        case $d in "$HOME"/*|'') ;; *) set -- --mount "$d" "$@" ;; esac
+    done < "$DIRS"
+fi
+
+doas env ARCH_ROOT="$R" "$TOOLS/arch-setup" --tree "$@"
+
+# The sandbox's home, and what Steam and the tools around it kept in yours.
+mkdir -p "$H"
+chmod 700 "$H"
+moves=''
+for p in .local/share/Steam .steam .local/share/umu .config/MangoHud .cache/mesa_shader_cache; do
+    if [ -e "$HOME/$p" ] || [ -L "$HOME/$p" ]; then
+        [ -e "$H/$p" ] || [ -L "$H/$p" ] || moves="$moves $p"
+    fi
+done
+if [ -n "$moves" ]; then
+    echo "The sandbox has its own home now: $H"
+    echo "These are in your home, where it no longer looks:"
+    for p in $moves; do echo "    ~/$p"; done
+    answer=n
+    if [ -t 0 ]; then
+        printf 'Move them into its home (games are not downloaded again) [Y/n]? '
+        read -r answer || answer=n
+        case $answer in n|N|no) answer=n ;; *) answer=y ;; esac
+    fi
+    if [ "$answer" = y ]; then
+        for p in $moves; do
+            mkdir -p "$H/$(dirname "$p")"
+            mv "$HOME/$p" "$H/$p"
+        done
+        echo "Moved."
+    else
+        echo "Left in place; to move them later: mv ~/PATH $H/PATH"
+    fi
 fi
 
 install -Dm755 "$TOOLS/arch-chroot" "$HOME/.local/bin/arch-chroot"

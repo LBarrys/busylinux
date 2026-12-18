@@ -3,7 +3,7 @@
 Steam, Proton and most Linux games are built for glibc, and Steam's 32-bit
 parts need 32-bit libraries. Alpine has neither: it uses musl, 64-bit only.
 So BusyLinux keeps a small **Arch Linux tree** in `/opt/root.x86_64` and runs
-Steam inside it with **bubblewrap**. bubblewrap is the same sandbox tool Flatpak and
+Steam inside it with **bubblewrap**, in a sandbox with a home of its own. bubblewrap is the same sandbox tool Flatpak and
 Steam's own runtime use. There is no container engine, daemon or image. The
 tree is an ordinary folder, and `arch-chroot` is a short `sh` script.
 
@@ -15,11 +15,11 @@ the kernel, `vm.max_map_count=1048576`, and up to 524288 open files for logins.
 As your user, from a checkout:
 
 ```sh
-tools/arch-setup
+tools/arch-setup                  # or: tools/arch-setup -w ~/extra
 arch-chroot steam
 ```
 
-`arch-setup`:
+`arch-setup [-w DIR]... [-r DIR]... [PACKAGE...]`:
 
 1. Installs `bubblewrap` and `zstd` on the host if missing.
 2. Downloads Arch's **bootstrap tarball** from `geo.mirror.pkgbuild.com` and
@@ -28,22 +28,45 @@ arch-chroot steam
    - enables the geo mirror and the **multilib** repository (32-bit packages)
    - turns off pacman's `CheckSpace`, which fails inside bubblewrap
    - generates the `en_US.UTF-8` locale
-   - creates the files and folders the sandbox mounts over: `machine-id`,
-     `localtime`, `/mnt` and `/media`
-   - sets pacman to **skip docs, man pages and translations** (`NoExtract`,
-     the list Arch's Docker image uses), with no download timeout for slow mirrors
-4. Initialises pacman's keyring and installs: `steam`, `umu-launcher`,
-   `mangohud` + `lib32-mangohud`, `vulkan-radeon` + `lib32-vulkan-radeon`,
-   `lib32-mesa`, and the **Source Han Sans** JP, KR and CN fonts. Name other
-   packages to install those instead: `tools/arch-setup steam vulkan-intel ...`.
-5. Installs `arch-chroot` into `~/.local/bin`, Steam's icons from the tree
+   - creates the files the sandbox mounts over: `machine-id` and `localtime`
+   - sets pacman to **skip docs, man pages, translations and C headers**
+     (`NoExtract`, the list Arch's Docker image uses, plus headers), with no
+     download timeout for slow mirrors
+4. Initialises pacman's keyring and installs what the tree is for:
+   - `steam`
+   - `gamescope`, Valve's game compositor
+   - `mangohud` + `lib32-mangohud`
+   - `umu-launcher`, for games outside Steam
+   - `vulkan-radeon` + `lib32-vulkan-radeon`, `lib32-mesa`
+   - the **Source Han Sans** JP, KR and CN fonts
+
+   Plus any `PACKAGE` you name, e.g. `tools/arch-setup vulkan-tools`.
+5. **Trims the tree.** It removes Arch's `base` group and whatever only it
+   needed (systemd, networking tools and the like), then any package nothing
+   needs. pacman lists them and asks first. Kept: the packages above and
+   their dependencies, pacman and its keyring, and the basic tools Steam's
+   scripts use (`coreutils`, `grep`, `sed`, `gawk`, `procps-ng`,
+   `util-linux`, `pciutils`, `file`, and the archivers). Packages you
+   installed yourself are kept too. `Before:` and `After:` show the size.
+6. Makes the sandbox's **own home**, `~/.local/share/arch-chroot/home`. If
+   Steam, umu, MangoHud's settings or Mesa's shader cache are in your home, it
+   offers to **move** them there. On the same disk that is instant, and
+   nothing is downloaded again.
+7. Shares each `-w DIR` (read-write) and `-r DIR` (read-only) with the
+   sandbox, e.g. a Steam library on another drive. See
+   [Shared directories](#shared-directories).
+8. Installs `arch-chroot` into `~/.local/bin`, Steam's icons from the tree
    into `~/.local/share/icons`, and a **Steam launcher entry**,
    `~/.local/share/applications/steam.desktop`, which also handles `steam://`
    links. It asks for the dedicated GPU (`PrefersNonDefaultGPU`).
 
 The root steps run through `doas`. The tree takes a few GB, mostly
-Mesa, LLVM and the 32-bit libraries. Steam's runtime and games live in
-your home.
+Mesa, LLVM and the 32-bit libraries. Steam's runtime and games live in the
+sandbox's home.
+
+**Run it again** to update an existing setup: it installs what is missing,
+trims, adds shared directories, and offers the move. It does not download
+the tree again.
 
 ## arch-chroot
 
@@ -51,7 +74,7 @@ your home.
 arch-chroot steam                       # a program in the tree, as you
 arch-chroot run steam                   # the same, spelled out
 arch-chroot update                      # update the tree
-arch-chroot pacman -S gamescope         # pacman in the tree (as root, through doas)
+arch-chroot pacman -S vulkan-tools      # pacman in the tree (as root, through doas)
 arch-chroot root                        # a root shell in the tree
 arch-chroot root locale-gen             # a root command in the tree
 ARCH_ROOT=/elsewhere arch-chroot steam  # a tree somewhere else
@@ -59,22 +82,31 @@ ARCH_ROOT=/elsewhere arch-chroot steam  # a tree somewhere else
 
 ### As you (`run`)
 
-The tree is mounted **read-only** as `/`. Programs run as your own user, and
-they see:
+Programs run as your own user in a **sandbox**. It sees only what Steam and
+games need:
 
 | | |
 |---|---|
-| `$HOME` | your real home, read-write: Steam's data in `~/.local/share/Steam`, your games, your configs |
-| `/mnt`, `/media` | your drives, if mounted there (e.g. a Steam library on a second disk) |
-| `/dev` | all devices: the GPU, input devices, `/dev/ntsync`, `/dev/uinput`, hidraw for controllers |
+| `/` | the tree, **read-only** |
+| `$HOME` | the sandbox's **own home**, `~/.local/share/arch-chroot/home`, at your home's path, read-write: Steam, its games, Proton prefixes, settings. Your real home is not there |
+| shared directories | each `-w DIR` read-write, each `-r DIR` read-only, at its own path |
+| `/dev` | only the GPU (`/dev/dri`), input devices (`/dev/input`), sound (`/dev/snd`), `/dev/uinput` for Steam Input, `/dev/ntsync`, and the controllers' `hidraw` nodes |
 | `/sys` | read-only |
-| `/tmp` | the host's, so X11 sockets work |
-| `/run/user/UID` | your runtime folder: Wayland, PipeWire, D-Bus session sockets |
+| `/tmp` | its own, with the host's X11 sockets for Xwayland programs such as Steam |
+| `/run/user/UID` | its own, with only your Wayland, PipeWire and PulseAudio sockets (and D-Bus's, when it lives there) |
 | `/etc/passwd`, `/etc/group` | the host's, read-only, so your user exists inside |
 | `/etc/resolv.conf`, `/etc/machine-id`, `/etc/localtime` | the host's: DNS, a stable machine ID, your time zone |
-| `/home` and `/run` | otherwise empty tmpfs |
+| the network | all of it, for Steam |
 
-And it sets:
+**Not** in it: your real home, `/mnt`, `/media`, other devices, the host's
+`/tmp` and runtime folder, and the system's `doas` (nothing setuid works).
+
+The environment starts empty. It gets your session's variables (`HOME`,
+`USER`, locale, `DISPLAY`, `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR`, D-Bus, cursor
+theme) and the ones games and their tools read: `MANGOHUD*`, `DXVK_*`,
+`VKD3D_*`, `PROTON*`, `WINE*`, `UMU_*`, `GAMEID`, `RADV_*`, `MESA_*`, `VK_*`,
+`SDL_*`, `STEAM_*`, `GAMESCOPE*`, `AMD_*`. Tokens and other secrets in your
+shell stay out. It also sets:
 
 | | |
 |---|---|
@@ -82,11 +114,29 @@ And it sets:
 | `LANG=en_US.UTF-8` | unless you set one; Steam's runtime insists on a UTF-8 locale |
 | `MESA_SHADER_CACHE_MAX_SIZE=10G` | unless you set one; see [Shader cache](#shader-cache) |
 | `SDL_JOYSTICK_DISABLE_UDEV=1` | unless you set one; see [Controllers](#controllers) |
-| a separate fontconfig cache | `~/.cache/fontconfig-arch` is mounted over `~/.cache/fontconfig`. Arch's fontconfig is newer than Alpine's, and each refuses the other's cache files ("newer version" warnings) |
 
-Because the tree is read-only to your programs, nothing Steam or a game
-does can change it. Only `arch-chroot update`, `pacman` and `root` can,
-and they need `doas`.
+The program starts in the directory you are in, if that is shared, and in
+the home otherwise. Because the tree is read-only to your programs, nothing
+Steam or a game does can change it. Only `arch-chroot update`, `pacman` and
+`root` can, and they need `doas`. The sandbox's fonts cache, settings and
+shader cache are its own, so Arch's newer fontconfig and Alpine's no longer
+trip over each other's caches.
+
+### Shared directories
+
+```sh
+tools/arch-setup -w ~/extra          # read-write: a Steam library, games for umu
+tools/arch-setup -r ~/Music          # read-only
+```
+
+Each is kept in `~/.config/arch-chroot/dirs`, one `rw PATH` or `ro PATH` per
+line; edit it to remove one. A directory outside your home (`/mnt/games`)
+needs a mount point in the read-only tree, which `arch-setup` makes, so add
+those with `arch-setup`, not by editing the file. A shared directory that is
+missing (a drive not mounted) is skipped with a note.
+
+For a Steam library on another drive: share it with `-w`, then in Steam,
+**Settings > Storage > Add drive**.
 
 ### As root (`update`, `pacman`, `root`)
 
@@ -139,7 +189,7 @@ gamescope -W 1920 -H 1080 -r 165 -f -- %command%
 
 ### gamescope
 
-`arch-chroot pacman -S gamescope`. Valve's micro-compositor runs the game in
+In the tree already. Valve's micro-compositor runs the game in
 a nested session. That fixes many games' fullscreen, resolution and
 frame-pacing quirks, and can upscale.
 
@@ -166,7 +216,8 @@ arch-chroot pacman -S vulkan-tools
 arch-chroot mangohud vkcube
 ```
 
-`~/.config/MangoHud/MangoHud.conf`:
+`~/.config/MangoHud/MangoHud.conf`, in the sandbox's home
+(`~/.local/share/arch-chroot/home/.config/MangoHud/MangoHud.conf` from outside):
 
 ```ini
 fps
@@ -187,12 +238,14 @@ cooler.
 the way Steam would:
 
 ```sh
+tools/arch-setup -w ~/Games           # once: the sandbox sees ~/Games
 WINEPREFIX=~/Games/name/prefix GAMEID=0 arch-chroot umu-run ~/Games/name/Game.exe
 ```
 
 `GAMEID` picks game-specific fixes from umu's database (`0` for none, or the
 game's `umu-` ID). `PROTONPATH=GE-Proton` uses Proton-GE, which umu downloads.
-Keep each game and its prefix in a folder of its own.
+Keep each game and its prefix in a folder of its own, inside a shared
+directory: the sandbox cannot see the rest of your home.
 
 A small wrapper saves typing, e.g. `~/.local/bin/umu`:
 
@@ -215,6 +268,11 @@ not have, so it finds no pads at all, Steam Input's virtual one included. So
 `arch-chroot` sets `SDL_JOYSTICK_DISABLE_UDEV=1`: SDL, which Steam, Proton and
 most games use for pads, then scans `/dev/input` itself.
 
+Controllers that Steam talks to through `hidraw` (DualSense, Switch Pro,
+Steam Controller) are shared as they are when the sandbox starts. One
+plugged in later needs Steam restarted. Pads read through `/dev/input`, like
+Xbox-style pads, are seen when plugged in.
+
 If a game still sees no pad, **turn Steam Input off** for it (Properties >
 Controller > Disable Steam Input), so it reads the real pad directly.
 
@@ -230,7 +288,7 @@ To find a pad's GUID and button numbers: `evtest` on the host, or SDL's
 `joy.cpl`:
 
 ```sh
-WINEPREFIX=~/.local/share/Steam/steamapps/compatdata/APPID/pfx GAMEID=0 arch-chroot umu-run joy.cpl
+WINEPREFIX=$HOME/.local/share/Steam/steamapps/compatdata/APPID/pfx GAMEID=0 arch-chroot umu-run joy.cpl
 ```
 
 If `joy.cpl` lists the pad under XInput with every button right but the game
@@ -261,17 +319,21 @@ shaders. `arch-chroot` raises the limit to 10 GB. Steam's own pre-caching
 
 ## Space
 
-- Proton prefixes: `~/.local/share/Steam/steamapps/compatdata/APPID`, often
+Paths in the sandbox's home, `~/.local/share/arch-chroot/home`:
+
+- Proton prefixes: `.local/share/Steam/steamapps/compatdata/APPID`, often
   several hundred MB each, left behind by uninstalled games.
-- Shader caches: `~/.local/share/Steam/steamapps/shadercache`, `~/.cache/mesa_shader_cache`.
+- Shader caches: `.local/share/Steam/steamapps/shadercache`, `.cache/mesa_shader_cache`.
 - The tree's package cache: `arch-chroot update` cleans it.
 
 ## Problems
 
 | Message | |
 |---|---|
-| `bwrap: Can't create file at /media` | an old tree without `/mnt` or `/media`; any root command makes them: `arch-chroot root true` |
-| `Fontconfig warning: ... newer version` | an old `arch-chroot`; the current one gives the tree its own cache. Re-run `tools/arch-setup` to install it |
+| `no home at ...` | the sandbox's home is missing: run `tools/arch-setup` |
+| `... has no mount point in the tree` | a shared directory outside your home was added by hand: add it with `tools/arch-setup -w DIR` |
+| Steam shows a library as missing, or starts as if new | its folder is not shared or not moved: `tools/arch-setup -w DIR` for a library on another drive; run `tools/arch-setup` again to move Steam from your home |
+| a file chooser or game cannot see a file | the sandbox sees only its home and shared directories: share the folder with `-w` or `-r` |
 | `pacman: error: could not remove download-XXXX` | leftovers of an interrupted download: `doas rm -rf /opt/root.x86_64/var/cache/pacman/pkg/download-*` |
 | `unable to use parent for game drive` | Proton's notice that a game shares its folder with others; harmless. Keep each game in a folder of its own |
 | `open /dev/snd/seq failed` | no MIDI: the kernel has no ALSA sequencer. Harmless |

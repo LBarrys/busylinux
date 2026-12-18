@@ -35,13 +35,19 @@ What the box can reach:
 |---|---|
 | the directory it starts in, each `-w DIR` | read and write |
 | each `-r DIR` | read only |
-| `~/.claude`, `~/.claude.json` | read and write: login, settings, conversations |
+| `~/.claude`, `~/.claude.json`, or `$CLAUDE_CONFIG_DIR` | read and write: login, settings, conversations |
 | `~/.gitconfig`, `~/.config/git` | read only |
 | the rest of `$HOME` | an empty tmpfs |
 | `/usr`, `/etc` and the rest of the system | read only |
 | `doas`, root | out of reach: nothing setuid works inside |
 | `/tmp`, `/run` | its own, gone afterwards |
-| environment variables | only `HOME`, `USER`, `PATH`, `TERM`, `LANG` and `SHELL`; tokens in your shell stay out |
+| environment variables | only `HOME`, `USER`, `PATH`, `TERM`, `LANG`, `SHELL` and `CLAUDE_CONFIG_DIR`; tokens in your shell stay out |
+
+With `CLAUDE_CONFIG_DIR` set, as Claude Code reads it, the box shares that
+directory instead, with its `.claude.json` inside it, so a second account or
+set of settings keeps its own. A relative path is taken from where the box
+starts. Pointing it at `$HOME` or `/` is refused: the box could then write
+to all of it.
 | network | all of it: the API needs it, and so does your local network |
 
 Not in it: the Wayland display, sound, and D-Bus, so it runs no graphical

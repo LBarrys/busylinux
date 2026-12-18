@@ -4,11 +4,9 @@
 #   claude-box [-i] [-r DIR]... [-w DIR]... [-- CLAUDE ARGS]
 #   claude-box --reset       delete the -i system and all it installed
 #
-# Needs bubblewrap, and bash for Claude Code's commands. Run it from here or
-# copy it into ~/.local/bin. See wiki/Claude-Code.md.
-#
 # Sees the whole CPU, RAM and GPU (/dev/dri, /sys). Can write only to the
-# current directory, to each -w DIR, and to its own ~/.claude; can read each
+# current directory, to each -w DIR, and to Claude Code's config dir
+# ($CLAUDE_CONFIG_DIR, or ~/.claude and ~/.claude.json); can read each
 # -r DIR. The rest of $HOME is an empty tmpfs.
 #
 # Without -i it runs on this system, read-only, and cannot install anything.
@@ -41,8 +39,19 @@ $(cd "$2" && pwd -P)"; shift 2 ;;
 done
 
 command -v bwrap > /dev/null || die "needs bubblewrap: doas apk add bubblewrap"
-mkdir -p "$HOME/.claude"
-[ -e "$HOME/.claude.json" ] || printf '{}\n' > "$HOME/.claude.json"
+# Claude Code's config dir: $CLAUDE_CONFIG_DIR if set (then .claude.json lives
+# inside it), else ~/.claude with ~/.claude.json beside it.
+conf=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then json=$conf/.claude.json
+else json=$HOME/.claude.json; fi
+mkdir -p "$conf"
+# bwrap needs full paths; and the box must not get all of $HOME, or /.
+conf=$(cd "$conf" && pwd -P)
+[ -n "${CLAUDE_CONFIG_DIR:-}" ] && json=$conf/.claude.json
+case $conf in
+    /|"$(cd "$HOME" && pwd -P)") die "CLAUDE_CONFIG_DIR=$conf would open it all to the box" ;;
+esac
+[ -e "$json" ] || printf '{}\n' > "$json"
 cmd=${CLAUDE_BOX_CMD:-claude}
 claude=$(command -v claude || :)
 
@@ -103,11 +112,12 @@ exec bwrap \
     --proc /proc --dev /dev --dev-bind-try /dev/dri /dev/dri \
     --ro-bind /sys /sys --tmpfs /tmp --tmpfs /run \
     --tmpfs "$HOME" \
-    --bind "$HOME/.claude" "$HOME/.claude" \
-    --bind "$HOME/.claude.json" "$HOME/.claude.json" \
+    --bind "$conf" "$conf" \
+    --bind "$json" "$json" \
     --ro-bind-try "$HOME/.gitconfig" "$HOME/.gitconfig" \
     --ro-bind-try "$HOME/.config/git" "$HOME/.config/git" \
     --clearenv \
+    ${CLAUDE_CONFIG_DIR:+--setenv CLAUDE_CONFIG_DIR "$conf"} \
     --setenv HOME "$HOME" --setenv USER "${USER:-$(id -un)}" \
     --setenv PATH /usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
     --setenv TERM "${TERM:-xterm-256color}" --setenv COLORTERM "${COLORTERM:-truecolor}" \

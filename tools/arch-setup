@@ -163,7 +163,7 @@ doas env ARCH_ROOT="$R" "$TOOLS/arch-setup" --tree "$@"
 mkdir -p "$H"
 chmod 700 "$H"
 moves=''
-for p in .local/share/Steam .steam .local/share/umu .config/MangoHud .cache/mesa_shader_cache; do
+for p in .local/share/Steam .steam .steampath .steampid .local/share/umu .config/MangoHud .cache/mesa_shader_cache; do
     if [ -e "$HOME/$p" ] || [ -L "$HOME/$p" ]; then
         [ -e "$H/$p" ] || [ -L "$H/$p" ] || moves="$moves $p"
     fi

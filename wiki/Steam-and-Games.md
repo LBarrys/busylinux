@@ -50,8 +50,9 @@ arch-chroot steam
    `util-linux`, `pciutils`, `file`, and the archivers). Packages you
    installed yourself are kept too. `Before:` and `After:` show the size.
 6. Makes the sandbox's **own home**, `~/.local/share/arch-chroot/home`. If
-   Steam, umu, MangoHud's settings or Mesa's shader cache are in your home, it
-   offers to **move** them there. On the same disk that is instant, and
+   Steam (`~/.local/share/Steam`, `~/.steam` and its `~/.steampath` and
+   `~/.steampid` links), umu, MangoHud's settings or Mesa's shader cache are
+   in your home, it offers to **move** them there. On the same disk that is instant, and
    nothing is downloaded again.
 7. Shares each `-w DIR` (read-write) and `-r DIR` (read-only) with the
    sandbox, e.g. a Steam library on another drive. See

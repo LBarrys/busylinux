@@ -49,7 +49,8 @@ loop=$(losetup -fP --show "$work/disk.img")
 pass "install.sh"
 
 # Boot the serial entry with a login on ttyS0; add a checkout for update.sh
-# and a service that needs 3 s to stop, to show rcK waits for it.
+# a service that needs 3 s to stop, to show rcK waits for it, and a login's
+# program that notes whether that service still ran when it was told to quit.
 mkdir "$work/mnt"
 mount "${loop}p2" "$work/mnt"
 mount "${loop}p1" "$work/mnt/boot"
@@ -64,10 +65,18 @@ openssl rsa -in "$work/mnt/root/keys/local.rsa" -pubout \
     -out "$work/mnt/etc/apk/keys/local.rsa.pub" 2>/dev/null
 cat > "$work/mnt/etc/service/slowstop/run" <<'EOF'
 #!/bin/sh
-trap 'sleep 3; echo "slowstop: stopped cleanly" > /dev/console; exit 0' TERM
+touch /tmp/slowstop.up
+trap 'rm -f /tmp/slowstop.up; sleep 3; echo "slowstop: stopped cleanly" > /dev/console; exit 0' TERM
 while :; do sleep 1; done
 EOF
 chmod 755 "$work/mnt/etc/service/slowstop/run"
+mkdir -p "$work/mnt/usr/local/bin"
+cat > "$work/mnt/usr/local/bin/session-prog" <<'PROG'
+#!/bin/sh
+trap 'if [ -e /tmp/slowstop.up ]; then echo before; else echo after; fi > "$HOME/quit"; exit 0' TERM
+while :; do sleep 1; done
+PROG
+chmod 755 "$work/mnt/usr/local/bin/session-prog"
 umount "$work/mnt/boot" "$work/mnt"
 losetup -d "$loop"
 loop=''
@@ -193,6 +202,9 @@ limit=90
 check apk-new     'grep -q "/etc/inittab.apk-new" /tmp/update.log'
 check doctor      '/root/busylinux/tools/doctor >/tmp/doctor.log 2>&1; grep -q "^WARN  /etc/inittab.apk-new" /tmp/doctor.log && [ "$(grep -c "^WARN" /tmp/doctor.log)" = "$(grep -c "^WARN.*apk-new" /tmp/doctor.log)" ] || { cat /tmp/doctor.log; false; }'
 
+# A login's program, to be told to quit before the services stop.
+check session     'adduser -D sesstest >/dev/null 2>&1; su sesstest -c "session-prog >/dev/null 2>&1 &"; sleep 1; [ -e /tmp/slowstop.up ] && ps -o user,args | grep -q "^sesstest .*session-prog"'
+
 echo system_powerdown > "$work/mon.in"
 i=0
 while kill -0 "$qpid" 2>/dev/null && [ "$i" -lt 90 ]; do sleep 1; i=$((i + 1)); done
@@ -202,6 +214,12 @@ console | grep -q 'Shutting down' || fail "power button: rcK never ran"
 pass "power button"
 console | grep -q 'slowstop: stopped cleanly' || fail "shutdown: services were not given time to stop"
 pass "services stopped"
+loop=$(losetup -fP --show "$work/disk.img")
+q=$(debugfs -R "cat /home/sesstest/quit" "${loop}p2" 2>/dev/null)
+losetup -d "$loop"
+loop=''
+[ "$q" = before ] || fail "shutdown: a login's program was told to quit ${q:-never}, not before the services"
+pass "logins quit before services"
 loop=$(losetup -fP --show "$work/disk.img")
 if dumpe2fs -h "${loop}p2" 2>/dev/null | grep -q '^Filesystem features:.*needs_recovery'; then
     fail "shutdown: the root file system was left dirty"

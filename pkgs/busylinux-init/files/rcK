@@ -1,7 +1,28 @@
 #!/bin/sh
 echo "Shutting down..."
 
-# Services first, with time to save their state; sv kills what is still up.
+# Logins first (UID 1000 and up, but not nobody), while seatd, D-Bus and the
+# rest still run: dwl quits cleanly instead of losing its seat, and Firefox
+# saves its session. Up to 10 s; what is left gets the signals below.
+users() {
+    for p in /proc/[0-9]*; do
+        # Kernel threads are UID 0; zombies are already gone.
+        u=$(awk '/^State:/ && $2 == "Z" { exit } /^Uid:/ { print $2; exit }' "$p/status" 2>/dev/null)
+        [ -n "$u" ] && [ "$u" -ge 1000 ] && [ "$u" -ne 65534 ] && echo "${p#/proc/}"
+    done
+}
+pids=$(users)
+if [ -n "$pids" ]; then
+    # shellcheck disable=SC2086
+    kill -15 $pids 2>/dev/null
+    i=0
+    while [ "$i" -lt 10 ] && [ -n "$(users)" ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+fi
+
+# Then services, with time to save their state; sv kills what is still up.
 if command -v sv > /dev/null 2>&1; then
     sv -w 20 force-stop /etc/service/* > /dev/null 2>&1
 fi

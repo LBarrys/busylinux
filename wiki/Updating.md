@@ -53,7 +53,10 @@ doas tools/update.sh firefox           # Firefox, which takes about an hour
    which conflicts with libudev-zero.)
 2. Signs the packages with `/root/keys/local.rsa`, made on first use, whose
    public half goes into `/etc/apk/keys`.
-3. Adds them to `/var/lib/busylinux/repo` and installs them with `apk`. With
+3. Adds them to `/var/lib/busylinux/repo`, which keeps **two builds of each
+   package**: the new one and the one before it, for `tools/rollback` (and the
+   installed one, if rollback has pinned an older one). Older builds are
+   deleted on every run. Then it installs them with `apk`. With
    `--all`, recipes you never installed are built but not installed. `--all`
    leaves out `firefox` (`options="manual"`): name it to build it.
 4. Lists any `.apk-new` files (below).
@@ -74,7 +77,8 @@ leaves everything as it was, and skips `update.sh`'s builds (their tools come
 and go as the virtual `.busylinux-build`). The hook also turns on apk's cache
 (`/etc/apk/cache` -> `/var/cache/apk`), which keeps every downloaded package,
 so an old version stays installable after Alpine's mirrors drop it. This
-repository's packages stay in the local repository anyway.
+repository's packages keep their previous build in the local repository, so
+rolling one back goes one build back, not further.
 
 ```sh
 tools/rollback                  # the snapshots, newest first

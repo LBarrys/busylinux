@@ -85,6 +85,33 @@ cp "$TOOLS/lib.sh" "$BR/build/"
 install -m600 "$KEY" "$BR/build/key"
 mkdir -p "$REPO"
 
+# Each package's builds: the two newest, which after the install below are
+# the new one and the one before it, for tools/rollback; and the installed
+# one, should that be older (pinned back by rollback).
+prune() {
+    for f in "$REPO"/*.apk; do
+        basename "$f" | sed -E 's/-[0-9][^-]*-r[0-9]+\.apk$//'
+    done | sort -u | while read -r n; do
+        a='' b=''
+        for f in "$REPO/$n"-*.apk; do
+            v=${f##*/}; v=${v#"$n"-}; v=${v%.apk}
+            # Another package whose name only starts with this one's.
+            case $v in [0-9]*-r[0-9]*) ;; *) continue ;; esac
+            case $v in *-*-r*) continue ;; esac
+            if [ -z "$a" ] || [ "$(apk version -t "$v" "$a")" = '>' ]; then b=$a a=$v
+            elif [ -z "$b" ] || [ "$(apk version -t "$v" "$b")" = '>' ]; then b=$v
+            fi
+        done
+        keep=$(installed "$n")
+        for f in "$REPO/$n"-*.apk; do
+            v=${f##*/}; v=${v#"$n"-}; v=${v%.apk}
+            case $v in [0-9]*-r[0-9]*) ;; *) continue ;; esac
+            case $v in *-*-r*) continue ;; esac
+            case $v in "$a"|"$b"|"$keep") ;; *) rm -f "$f"; info "removed old build ${f##*/}" ;; esac
+        done
+    done
+}
+
 pins=''
 for r in "$@"; do
     version=$(field "$r" version) release=$(field "$r" release)
@@ -100,6 +127,7 @@ for r in "$@"; do
     if [ "$ALL" = 0 ] || [ -n "$(installed "$r")" ]; then pins="$pins $r@busylinux"; fi
 done
 rm -rf "$BR/build"
+prune
 index
 
 log "Installing"

@@ -216,6 +216,7 @@ Programs in the Arch tree never get it: glibc cannot load a musl library, so
 | | |
 |---|---|
 | `kernel.kptr_restrict=2` | no kernel addresses in `/proc` |
+| `kernel.yama.ptrace_scope=2` | only root may attach a debugger or read another process's memory, so a compromised program cannot read your browser's or password manager's. `gdb -p PID` needs `doas`; to allow it as yourself, `doas sysctl kernel.yama.ptrace_scope=1` until the next boot |
 | `kernel.unprivileged_bpf_disabled=1`, `net.core.bpf_jit_harden=2` | BPF for root only, JIT hardened |
 | `kernel.io_uring_disabled=2` | io_uring off: much of the kernel's recent exploits, and nothing here needs it |
 | `kernel.sysrq=244` | SysRq for REISUB only |

@@ -54,7 +54,7 @@ which unpacks faster at boot than `tinyconfig`'s xz.
   through WARP. Every interface gets the `fq` queue (`DEFAULT_FQ`) BBR paces
   with.
 - **Security**:
-  - Landlock, Yama, `dmesg` restricted to root
+  - Landlock, Yama (`ptrace` for root only, see [sysctls](Boot-and-Init.md#sysctls)), `dmesg` restricted to root
   - **lockdown in integrity mode** (`LOCK_DOWN_KERNEL_FORCE_INTEGRITY`): root
     cannot change the running kernel, so no unsigned modules or kexec, no
     `/dev/mem`, MSR writes, `iopl` or hibernation image. BPF may still read

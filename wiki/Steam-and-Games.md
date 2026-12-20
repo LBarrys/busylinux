@@ -340,6 +340,7 @@ Paths in the sandbox's home, `~/.local/share/arch-chroot/home`:
 | a file chooser or game cannot see a file | the sandbox sees only its home and shared directories: share the folder with `-w` or `-r` |
 | `pacman: error: could not remove download-XXXX` | leftovers of an interrupted download: `doas rm -rf /opt/root.x86_64/var/cache/pacman/pkg/download-*` |
 | `unable to use parent for game drive` | Proton's notice that a game shares its folder with others; harmless. Keep each game in a folder of its own |
+| `ptrace: Operation not permitted`, or Steam cannot write a crash dump | `kernel.yama.ptrace_scope=2` lets only root attach to a process. Games run; crash dumps and `winedbg` do not. For one session: `doas sysctl kernel.yama.ptrace_scope=1` |
 | `open /dev/snd/seq failed` | no MIDI: the kernel has no ALSA sequencer. Harmless |
 | `ERROR: ld.so: object '...libmimalloc...' cannot be preloaded` | `LD_PRELOAD` got into the tree around `arch-chroot`; start tree programs through it |
 | signature or keyring errors on update | `arch-chroot update` updates the keyring first; if that fails too, `arch-chroot root pacman-key --populate archlinux` |

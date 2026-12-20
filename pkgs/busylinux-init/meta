@@ -1,5 +1,5 @@
 version=1
-release=39
+release=40
 desc="BusyBox init, boot scripts and profile for BusyLinux"
 url=https://busybox.net/
 license=MIT

@@ -24,13 +24,16 @@ k=$(ver linux-busylinux)
 # refused (ctime: when they were written here, whatever the package says).
 booted=$(awk '/^btime/ { print $2 }' /proc/stat)
 installed=$(stat -c %Z "/lib/modules/$(uname -r)/modules.dep" 2>/dev/null || echo 0)
+# kernel.org's 7.4 runs as 7.4.0: the kernel always names three parts.
+kv=${k%-r*}
+case $kv in *.*.*) ;; *.*) kv=$kv.0 ;; esac
 case $(uname -r) in
-    "${k%-r*}"-*) if [ "$installed" -gt "$booted" ]; then
-                      warn "linux-busylinux $k was installed after boot; the running kernel refuses its modules: reboot"
-                  else
-                      ok "kernel $(uname -r) is the installed one"
-                  fi ;;
-    *)            warn "kernel $(uname -r) runs, linux-busylinux $k is installed: reboot" ;;
+    "$kv"-*) if [ "$installed" -gt "$booted" ]; then
+                 warn "linux-busylinux $k was installed after boot; the running kernel refuses its modules: reboot"
+             else
+                 ok "kernel $(uname -r) is the installed one"
+             fi ;;
+    *)       warn "kernel $(uname -r) runs, linux-busylinux $k is installed: reboot" ;;
 esac
 
 # kCFI is permissive: a mismatch is only logged. Report each one.

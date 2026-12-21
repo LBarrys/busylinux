@@ -15,7 +15,7 @@ Screen  1920x1080 at 165 Hz
 
 ## The kernel
 
-`pkgs/linux-busylinux` builds kernel.org's stable series (7.3), with the
+`pkgs/linux-busylinux` builds kernel.org's stable series (7.4), with the
 [BORE](https://github.com/firelzrd/bore-scheduler) patch, from `tinyconfig`,
 the smallest configuration the kernel has, and merges
 `files/busylinux.config` on top (and `files/vm.config` with `VM_SUPPORT=1`).
@@ -154,9 +154,9 @@ first-out with `-f`): simple and fast where all cores share one L3 cache, as
 on the 7800X3D. It is a C program, built with clang (for the BPF part) and the
 in-tree libbpf and bpftool, and needs `libelf` and `zlib` at run time.
 
-It needs the kernel's `BPF_EVENTS` (above). Two changes make it run on 7.3:
+It needs the kernel's `BPF_EVENTS` (above). Two changes make it run since 7.3:
 it is linked without `LLVM=1` (`ld.lld` would give it glibc's loader, and the
-build checks it has musl's), and the `fentry` probe 7.3's headers add is
+build checks it has musl's), and the `fentry` probe the headers add since 7.3 is
 removed: `fentry` needs the function tracer's patchable function entries,
 which this kernel leaves out, so the probe could not attach and stopped the
 scheduler. `scx_simple` does not use what it measures.

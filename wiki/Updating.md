@@ -110,6 +110,11 @@ find /etc -name '*.apk-new'
 diff /etc/nftables.conf /etc/nftables.conf.apk-new
 ```
 
+`doctor` warns about each one, unless there is nothing to merge: when your
+file differs only by the line `tools/dot` adds to
+`/etc/udhcpc/udhcpc.conf`, it says so, and you can delete the `.apk-new`.
+Keep your own file there: moving the new one over it drops dot's line.
+
 ## `doctor`
 
 ```sh

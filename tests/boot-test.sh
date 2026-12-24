@@ -202,6 +202,8 @@ check dot         '/root/busylinux/tools/dot on >/tmp/dot.log 2>&1 && grep -qx "
 limit=90
 # The test edited /etc/inittab, so updating busylinux-init left inittab.apk-new.
 check apk-new     'grep -q "/etc/inittab.apk-new" /tmp/update.log'
+# Only the line tools/dot adds: nothing to merge. With another edit: a warning.
+check doctor-dot  'u=/etc/udhcpc/udhcpc.conf; mkdir -p /etc/udhcpc; [ ! -f $u ] || cp $u /tmp/udhcpc.bak; echo "#new" > $u.apk-new; printf "#new\nRESOLV_CONF=no # tools/dot\n" > $u; /root/busylinux/tools/doctor 2>/dev/null | grep -q "^ok .*udhcpc.conf.apk-new has nothing new" && echo "NO_DNS=eth1" >> $u && /root/busylinux/tools/doctor 2>/dev/null | grep -q "^WARN .*udhcpc.conf.apk-new"; s=$?; rm -f $u $u.apk-new; [ ! -f /tmp/udhcpc.bak ] || mv /tmp/udhcpc.bak $u; [ "$s" = 0 ]'
 check doctor      '/root/busylinux/tools/doctor >/tmp/doctor.log 2>&1; grep -q "^WARN  /etc/inittab.apk-new" /tmp/doctor.log && [ "$(grep -c "^WARN" /tmp/doctor.log)" = "$(grep -c "^WARN.*apk-new" /tmp/doctor.log)" ] || { cat /tmp/doctor.log; false; }'
 
 # A login's program, to be told to quit before the services stop.

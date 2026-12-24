@@ -87,7 +87,15 @@ fi
 
 # New versions apk put beside files you changed.
 new=$(find /etc -name '*.apk-new' 2>/dev/null)
-for f in $new; do warn "$f: a new version beside your edited ${f%.apk-new}; merge or delete it"; done
+for f in $new; do
+    mine=${f%.apk-new}
+    # tools/dot adds a line of its own to udhcpc.conf; without it, no edit of yours.
+    if [ -f "$mine" ] && sed '/# tools\/dot$/d' "$mine" | cmp -s - "$f"; then
+        ok "$f has nothing new: keep $mine, and doas rm $f"
+    else
+        warn "$f: a new version beside your edited $mine; merge or delete it"
+    fi
+done
 [ -n "$new" ] || ok "no .apk-new files in /etc"
 
 # Services.
